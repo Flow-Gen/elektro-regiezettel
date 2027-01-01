@@ -14,7 +14,7 @@ export type Kaufpruefung =
   | { ok: false; status: number; error: string }
 
 /** Fragt bei Stripe nach, ob dieser Kauf zu diesem Werkzeug gehört, bezahlt, nicht erstattet und noch gültig ist. */
-export async function pruefeKauf(slug: string, sessionId: unknown): Promise<Kaufpruefung> {
+export async function pruefeKauf(slug: string, sessionId: unknown, ohneAblauf = false): Promise<Kaufpruefung> {
   const unbekannt = { ok: false as const, status: 404, error: 'Dieser Kauf wurde nicht gefunden.' }
   if (typeof sessionId !== 'string' || !/^cs_[A-Za-z0-9_]{5,200}$/.test(sessionId)) return unbekannt
 
@@ -39,7 +39,7 @@ export async function pruefeKauf(slug: string, sessionId: unknown): Promise<Kauf
   if (charge?.refunded) return { ok: false, status: 403, error: 'Dieser Kauf wurde erstattet.' }
 
   const bezahltAm = charge?.created ?? session.created
-  if (Date.now() / 1000 - bezahltAm > GUELTIG_STUNDEN * 3600) {
+  if (!ohneAblauf && Date.now() / 1000 - bezahltAm > GUELTIG_STUNDEN * 3600) {
     return { ok: false, status: 410, error: `Der Download war ${GUELTIG_STUNDEN} Stunden gültig und ist abgelaufen.` }
   }
   return { ok: true, auftragNr: session.metadata?.auftragNr ?? '' }

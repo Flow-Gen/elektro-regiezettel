@@ -55,7 +55,8 @@ export interface Kalkulation {
   gesamt: [label: string, wert: string]
 }
 
-export interface Definition<D extends object = any> {
+/** Was jedes Werkzeug braucht, egal wie seine Seite aussieht. */
+export interface Grunddaten {
   /** Letzter Teil der Adresse: flow-gen.ai/handwerk/<slug>. Nach dem Start nicht mehr ändern. */
   slug: string
   /** "entwurf" ist nur in der Vorschau sichtbar, nie auf flow-gen.ai. Erst nach Freigabe auf "live" stellen. */
@@ -66,14 +67,6 @@ export interface Definition<D extends object = any> {
   produktname: string
   /** Name für Links, z. B. "Regiezettel-Generator" */
   kurzname: string
-  /** Anfang des Dateinamens, z. B. "Regiezettel" */
-  dateiname: string
-  /** Belegnummer: eine Zahlung gilt für eine Nummer. */
-  nummer: { feld: keyof D & string; praefix: string }
-  /** Dieses Feld startet mit dem heutigen Datum. */
-  datumHeute?: keyof D & string
-  /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */
-  speicher?: string
   suche: {
     titel: string
     beschreibung: string
@@ -83,6 +76,27 @@ export interface Definition<D extends object = any> {
     teilen: string
     schema: string
   }
+}
+
+/**
+ * Werkzeug mit eigener Seite, z. B. mit verschachtelten Listen. Ein Kauf schaltet es dauerhaft frei.
+ * Die Daten und das PDF bleiben im Browser, an den Server geht nur die Kaufnummer.
+ */
+export interface Freischalt extends Grunddaten {
+  freischaltung: true
+}
+
+/** Werkzeug mit dem Standardformular: ein Kauf gilt für einen Beleg. */
+export interface Definition<D extends object = any> extends Grunddaten {
+  freischaltung?: false
+  /** Anfang des Dateinamens, z. B. "Regiezettel" */
+  dateiname: string
+  /** Belegnummer: eine Zahlung gilt für eine Nummer. */
+  nummer: { feld: keyof D & string; praefix: string }
+  /** Dieses Feld startet mit dem heutigen Datum. */
+  datumHeute?: keyof D & string
+  /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */
+  speicher?: string
   kopf: { symbol: string; zeile: string; titel: string[]; text: string; merkmale: string[] }
   kauf: { titel: string[]; text: string; punkte: string[] }
   texte: {
@@ -131,9 +145,10 @@ export interface RatgeberBereich {
   seiten: Ratgeber[]
 }
 
-export interface Werkzeug<D extends object = any> extends Definition<D> {
-  pdf: (daten: D) => ArrayBuffer
+type Zusatz = {
   ratgeber?: RatgeberBereich
   /** Kostenlose PDF-Dateien, erreichbar unter <Adresse des Werkzeugs>/<Dateiname>.pdf */
   downloads?: Record<string, () => ArrayBuffer>
 }
+export type BelegWerkzeug<D extends object = any> = Definition<D> & Zusatz & { pdf: (daten: D) => ArrayBuffer }
+export type Werkzeug<D extends object = any> = BelegWerkzeug<D> | (Freischalt & Zusatz)

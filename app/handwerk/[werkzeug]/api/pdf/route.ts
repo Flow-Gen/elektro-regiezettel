@@ -6,7 +6,8 @@ import { findeWerkzeug } from '../../../../../werkzeuge'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ werkzeug: string }> }) {
   const w = findeWerkzeug((await params).werkzeug)
-  if (!w) return NextResponse.json({ error: 'Dieses Werkzeug gibt es nicht.' }, { status: 404 })
+  // Werkzeuge mit Freischaltung erzeugen ihr PDF im Browser
+  if (!w || w.freischaltung) return NextResponse.json({ error: 'Dieses Werkzeug gibt es nicht.' }, { status: 404 })
   const body = await req.json().catch(() => null)
   const daten = bereinige(w, body?.formData)
   if (!daten) return NextResponse.json({ error: 'Die Eingaben sind unvollständig.' }, { status: 400 })

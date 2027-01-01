@@ -16,7 +16,7 @@ export class Beleg {
   doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   private y = 40
 
-  constructor(k: { firma: string; anschrift: string[]; titel: string; nummer: string; datum: string }) {
+  constructor(k: { firma: string; anschrift: string[]; titel: string; nummer?: string; datum: string; logo?: string }) {
     const { doc } = this
     const hintergrund = () => {
       doc.setFillColor(245, 240, 232)
@@ -30,16 +30,27 @@ export class Beleg {
     doc.setFillColor(...GELB)
     doc.rect(0, 28, W, 2, 'F')
 
+    let x = RAND
+    if (k.logo) {
+      // Weißes Feld, damit auch dunkle Logos auf dem dunklen Kopf lesbar sind
+      const { width, height } = doc.getImageProperties(k.logo)
+      const f = Math.min(28 / width, 18 / height)
+      doc.setFillColor(255, 255, 255)
+      doc.rect(RAND, 4, width * f + 2, 20, 'F')
+      doc.addImage(k.logo, RAND + 1, 4 + (20 - height * f) / 2, width * f, height * f)
+      x += width * f + 6
+    }
+    const platz = 136 - x
     const firma = k.firma || 'Ihre Firma'
     this.schrift(14, GELB, true)
-    this.passend(firma, 14, 118)
-    doc.text(firma, RAND, 12)
+    this.passend(firma, 14, platz)
+    doc.text(firma, x, 12)
     this.schrift(8, 215)
-    doc.text(k.anschrift.filter(Boolean).join('  ·  '), RAND, 20, { maxWidth: 118 })
+    doc.text(k.anschrift.filter(Boolean).join('  ·  '), x, 20, { maxWidth: platz })
     this.schrift(14, 255, true)
     doc.text(k.titel.toUpperCase(), W - RAND, 12, { align: 'right' })
     this.schrift(9, 255)
-    doc.text(`Nr. ${k.nummer}`, W - RAND, 18.5, { align: 'right' })
+    if (k.nummer) doc.text(`Nr. ${k.nummer}`, W - RAND, 18.5, { align: 'right' })
     doc.text(`Datum: ${k.datum ? k.datum.split('-').reverse().join('.') : heuteText()}`, W - RAND, 24, { align: 'right' })
   }
 
@@ -167,13 +178,15 @@ export class Beleg {
   }
 
   /** Zwei Linien zum Unterschreiben nebeneinander */
-  unterschriften(links: string, rechts: string) {
-    this.platz(25)
+  unterschriften(links: string, rechts: string, bilder: (string | undefined)[] = []) {
+    this.platz(30)
     this.y += 21
     this.doc.setDrawColor(90)
     this.doc.setLineWidth(0.3)
     this.schrift(8, 80)
     for (const [x, name] of [[RAND, links], [W - RAND - 80, rechts]] as const) {
+      const bild = bilder[x === RAND ? 0 : 1]
+      if (bild) this.doc.addImage(bild, x, this.y - 19, 54, 18)
       this.doc.line(x, this.y, x + 80, this.y)
       this.doc.text(name, x, this.y + 4)
     }
@@ -182,12 +195,13 @@ export class Beleg {
   }
 
   /** Fußzeilen schreiben und fertiges PDF zurückgeben */
-  fertig(adresse: string): ArrayBuffer {
+  fertig(adresse: string, hinweis?: string): ArrayBuffer {
     const { doc } = this
     const seiten = doc.getNumberOfPages()
     this.schrift(7, 130)
     for (let i = 1; i <= seiten; i++) {
       doc.setPage(i)
+      if (hinweis) doc.text(hinweis, RAND, 285.5)
       doc.text(`Erstellt mit flow-gen.ai${adresse}`, RAND, 290)
       doc.text(seiten > 1 ? `Seite ${i} von ${seiten}  ·  ${heuteText()}` : heuteText(), W - RAND, 290, { align: 'right' })
     }

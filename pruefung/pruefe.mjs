@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { createHmac } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { pruefeRauchmelder } from './rauchmelder.mjs'
 
 const wurzel = fileURLToPath(new URL('..', import.meta.url))
 const bilder = process.env.BILDER
@@ -40,10 +41,19 @@ const register = readFileSync(`${wurzel}werkzeuge/formulare.tsx`, 'utf8')
 const slugs = [...register.matchAll(/^ {2}'([a-z0-9-]+)': dynamic/gm)].map(m => m[1])
 const zentral = await (await hol('/handwerk/sitemap.xml')).text()
 
-async function pruefeWerkzeug(slug) {
-  const zeilen = [`\n${slug}`]
+const EIGENE = { 'rauchmelder-wartung': pruefeRauchmelder }
+
+async function pruefeWerkzeug(slug, zeilen) {
   const ok = pruefer(zeilen)
   const P = `/handwerk/${slug}`
+  const live = /status: 'live'/.test(readFileSync(`${wurzel}werkzeuge/${slug}/definition.ts`, 'utf8'))
+  const imRegister = () => ok(zentral.includes(`<loc>https://flow-gen.ai${P}</loc>`) === live, live ? 'Steht in der zentralen Sitemap' : 'Entwurf, steht nicht in der zentralen Sitemap')
+  // Werkzeuge mit eigener Seite bringen ihre eigene Prüfung mit
+  if (slug in EIGENE) {
+    await EIGENE[slug]({ U, browser, hol, ok, bilder, slug })
+    imRegister()
+    return
+  }
   const kontext = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })
   // Schriften und andere fremde Dateien braucht die Prüfung nicht
   await kontext.route(u => u.hostname !== 'localhost', r => r.abort())
@@ -81,7 +91,7 @@ async function pruefeWerkzeug(slug) {
   ok(!meldungen.length, 'Keine Fehler im Browser', meldungen.join(' | '))
 
   const id = new URL(gekauft).searchParams.get('session_id')
-  const fremd = slugs.find(s => s !== slug)
+  const fremd = slugs.find(s => s !== slug && !(s in EIGENE))
   if (fremd) ok((await hol(`/handwerk/${fremd}/api/kauf?session_id=${id}`)).status === 404, `Kauf gilt nicht für ${fremd}`)
   for (const [fall, status] of [['unbezahlt', 402], ['erstattet', 403], ['abgelaufen', 410]]) {
     const r = await hol(`${P}/api/pdf`, {
@@ -112,18 +122,16 @@ async function pruefeWerkzeug(slug) {
   ok(klein === 0, 'Felder am Handy groß genug (iPhone zoomt nicht)')
   if (bilder) await h.screenshot({ path: `${bilder}/${slug}-handy.png`, fullPage: true })
 
-  const quelle = readFileSync(`${wurzel}werkzeuge/${slug}/definition.ts`, 'utf8')
-  const live = /status: 'live'/.test(quelle)
-  ok(zentral.includes(`<loc>https://flow-gen.ai${P}</loc>`) === live, live ? 'Steht in der zentralen Sitemap' : 'Entwurf, steht nicht in der zentralen Sitemap')
+  imRegister()
   await kontext.close(); await handy.close()
-  return zeilen
 }
 
 // Drei Werkzeuge gleichzeitig. Ein Abbruch bei einem hält die anderen nicht auf.
 const offen = [...slugs]
 await Promise.all([1, 2, 3].map(async () => {
   for (let slug; (slug = offen.shift());) {
-    const zeilen = await pruefeWerkzeug(slug).catch(e => { fehler++; return [`\n${slug}`, `FEHLER abgebrochen: ${e.message}`] })
+    const zeilen = [`\n${slug}`]
+    await pruefeWerkzeug(slug, zeilen).catch(e => { fehler++; zeilen.push(`FEHLER abgebrochen: ${e.message}`) })
     console.log(zeilen.join('\n'))
   }
 }))
