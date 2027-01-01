@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
+import { PREIS_CENT, PREIS_TEXT } from '../lib/regiezettel'
 
 export const metadata: Metadata = {
   title: 'Elektro Regiezettel Generator – Regie­arbeiten korrekt abrechnen | flow-gen.ai',
-  description: 'Regiezettel für Elektriker in 60 Sekunden erstellen. Fahrtzeit, Stundenlohn, Material-Aufschlag und MwSt automatisch berechnet. Druckfertig als PDF – 7 €.',
+  description: `Regiezettel für Elektriker in 60 Sekunden erstellen. Fahrtzeit, Stundenlohn, Material-Aufschlag und MwSt automatisch berechnet. Druckfertig als PDF – ${PREIS_TEXT}.`,
   keywords: 'Elektro Regiezettel, Regiearbeiten abrechnen, Elektriker Stundenzettel, Regie Rechner, Elektro Auftragszettel',
   openGraph: {
     title: 'Elektro Regiezettel Generator',
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "description": "Regiezettel für Elektriker automatisch berechnen und als PDF exportieren",
               "offers": {
                 "@type": "Offer",
-                "price": "7.00",
+                "price": (PREIS_CENT / 100).toFixed(2),
                 "priceCurrency": "EUR",
                 "availability": "https://schema.org/InStock"
               },

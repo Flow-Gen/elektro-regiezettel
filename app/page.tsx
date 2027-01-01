@@ -1,68 +1,33 @@
 'use client'
 
 import { useState, useCallback, useEffect } from 'react'
+import {
+  PFAD, PREIS_TEXT, GUELTIG_STUNDEN, bereinigeDaten, calcErgebnis, fmtEur,
+  type Position, type RegieDaten,
+} from '../lib/regiezettel'
 
-interface Position {
-  id: string
-  beschreibung: string
-  menge: number
-  einheit: string
-  einzelpreis: number
+// Zwischenspeicher im Browser des Kunden, damit beim Bezahlen nichts verloren geht
+const ENTWURF = 'rz_entwurf'
+const KAUF = 'rz_kauf'
+
+function neueNummer() {
+  return `RG-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`
+}
+function heute() {
+  return new Date().toLocaleDateString('sv-SE')
+}
+function speicher(aktion: (s: Storage) => void) {
+  try { aktion(localStorage) } catch { /* Speicher gesperrt, z. B. im privaten Modus */ }
+}
+function ladeEntwurf(): RegieDaten | null {
+  try { return bereinigeDaten(JSON.parse(localStorage.getItem(ENTWURF) || 'null')) } catch { return null }
 }
 
-interface FormData {
-  firmaName: string
-  firmaStrasse: string
-  firmaPlzOrt: string
-  firmaTel: string
-  kundeName: string
-  kundeStrasse: string
-  kundePlzOrt: string
-  auftragNr: string
-  datum: string
-  fahrtzeit: number
-  fahrtkmEinfach: number
-  arbeitsstunden: number
-  stundenlohn: number
-  kmPauschale: number
-  materialAufschlag: number
-  mwst: number
-  positionen: Position[]
-}
-
-function calcErgebnis(d: FormData) {
-  const fahrtkostenNetto = d.fahrtkmEinfach * 2 * d.kmPauschale
-  const fahrtzeit_h      = d.fahrtzeit / 60
-  const arbeitslohn      = (d.arbeitsstunden + fahrtzeit_h) * d.stundenlohn
-  const materialNetto    = d.positionen.reduce((s, p) => s + p.menge * p.einzelpreis, 0)
-  const materialMitAuf   = materialNetto * (1 + d.materialAufschlag / 100)
-  const netto            = arbeitslohn + fahrtkostenNetto + materialMitAuf
-  const mwstBetrag       = netto * (d.mwst / 100)
-  const brutto           = netto + mwstBetrag
-  return {
-    fahrtkostenNetto: round2(fahrtkostenNetto),
-    arbeitslohn:      round2(arbeitslohn),
-    materialNetto:    round2(materialNetto),
-    materialMitAuf:   round2(materialMitAuf),
-    netto:            round2(netto),
-    mwstBetrag:       round2(mwstBetrag),
-    brutto:           round2(brutto),
-  }
-}
-
-function round2(n: number) { return Math.round(n * 100) / 100 }
-function fmtEur(n: number) {
-  return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
-}
-function todayStr() {
-  return new Date().toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' })
-}
-
-const INITIAL: FormData = {
+const INITIAL: RegieDaten = {
   firmaName: '', firmaStrasse: '', firmaPlzOrt: '', firmaTel: '',
   kundeName: '', kundeStrasse: '', kundePlzOrt: '',
-  auftragNr: `RG-${new Date().getFullYear()}-${String(Math.floor(Math.random()*9000)+1000)}`,
-  datum: new Date().toISOString().split('T')[0],
+  auftragNr: '',
+  datum: '',
   fahrtzeit: 30, fahrtkmEinfach: 15, arbeitsstunden: 4,
   stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, mwst: 19,
   positionen: [
@@ -125,27 +90,56 @@ const S = {
 }
 
 export default function ElektroRegiezettel() {
-  const [data, setData]                       = useState<FormData>(INITIAL)
+  const [data, setData]                       = useState<RegieDaten>(INITIAL)
   const [hasUsedFree, setHasUsedFree]         = useState(false)
   const [showPaywall, setShowPaywall]         = useState(false)
   const [loadingPDF, setLoadingPDF]           = useState(false)
   const [loadingCheckout, setLoadingCheckout] = useState(false)
   const [paid, setPaid]                       = useState(false)
 
-  // FIX: paid-Status aus URL-Param UND localStorage lesen
+  const [kaufId, setKaufId]                   = useState('')
+  const [meldung, setMeldung]                 = useState('')
+
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    setData(prev => ({ ...prev, auftragNr: neueNummer(), datum: heute() }))
+
     const params = new URLSearchParams(window.location.search)
-    const paidViaUrl = params.get('paid') === 'true'
-    const paidViaStorage = localStorage.getItem('rz_paid') === 'true'
-    if (paidViaUrl || paidViaStorage) {
-      setPaid(true)
+    const ausUrl = params.get('session_id')
+    let gespeichert: string | null = null
+    speicher(s => { gespeichert = s.getItem(KAUF) })
+    const id = ausUrl || gespeichert
+
+    const entwurf = ladeEntwurf()
+    if (entwurf && (id || params.has('cancelled'))) setData(entwurf)
+    if (ausUrl || params.has('cancelled')) {
+      window.history.replaceState(null, '', window.location.pathname)
     }
+    if (!id) return
+    if (ausUrl) speicher(s => s.setItem(KAUF, ausUrl))
+
+    // Ob bezahlt wurde, entscheidet allein der Server bei Stripe
+    fetch(`${PFAD}/api/kauf?session_id=${encodeURIComponent(id)}`)
+      .then(async res => {
+        const json = await res.json()
+        if (res.ok) {
+          setKaufId(id)
+          setPaid(true)
+          setData(prev => ({ ...prev, auftragNr: json.auftragNr || prev.auftragNr }))
+          return
+        }
+        if (ausUrl) setMeldung(json.error)
+        // Abgelaufen oder ungültig: vergessen. Bei Störungen oder ausstehender Zahlung behalten.
+        if (res.status < 500 && res.status !== 402) {
+          speicher(s => { s.removeItem(KAUF); if (!ausUrl) s.removeItem(ENTWURF) })
+          setData(prev => ({ ...prev, auftragNr: neueNummer() }))
+        }
+      })
+      .catch(() => setMeldung('Die Zahlung konnte gerade nicht geprüft werden. Bitte die Seite neu laden.'))
   }, [])
 
   const ergebnis = calcErgebnis(data)
 
-  const set = useCallback((key: keyof FormData, val: any) => {
+  const set = useCallback((key: keyof RegieDaten, val: any) => {
     setData(prev => ({ ...prev, [key]: val }))
   }, [])
 
@@ -172,14 +166,14 @@ export default function ElektroRegiezettel() {
     setTimeout(() => setShowPaywall(true), 1500)
   }
 
-  // FIX: Fehlerbehandlung verbessert + console.error für Debugging
   const handleCheckout = async () => {
     setLoadingCheckout(true)
+    speicher(s => s.setItem(ENTWURF, JSON.stringify(data)))
     try {
-      const res = await fetch('/api/create-checkout', {
+      const res = await fetch(`${PFAD}/api/create-checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ formData: { ...data, brutto: ergebnis.brutto } }),
+        body: JSON.stringify({ formData: data }),
       })
 
       if (!res.ok) {
@@ -203,127 +197,44 @@ export default function ElektroRegiezettel() {
 
   const handlePDFDownload = async () => {
     setLoadingPDF(true)
-    const { jsPDF } = await import('jspdf')
-    const { default: autoTable } = await import('jspdf-autotable')
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-    const W = 210, margin = 18
+    setMeldung('')
+    try {
+      const res = await fetch(`${PFAD}/api/pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: kaufId, formData: data }),
+      })
+      if (!res.ok) {
+        const fehler = await res.json().catch(() => null)
+        throw new Error(fehler?.error || 'Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
+      }
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `Regiezettel_${data.auftragNr}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      speicher(s => s.setItem(ENTWURF, JSON.stringify(data)))
+    } catch (e: any) {
+      setMeldung(e.message)
+    } finally {
+      setLoadingPDF(false)
+    }
+  }
 
-    doc.setFillColor(245, 240, 232)
-    doc.rect(0, 0, W, 297, 'F')
-    doc.setFillColor(26, 26, 26)
-    doc.rect(0, 0, W, 28, 'F')
-    doc.setFillColor(245, 197, 24)
-    doc.rect(0, 28, W, 2, 'F')
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(14)
-    doc.setTextColor(245, 197, 24)
-    doc.text(data.firmaName || 'Ihre Firma', margin, 12)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(153, 153, 153)
-    doc.text([data.firmaStrasse, data.firmaPlzOrt, data.firmaTel].filter(Boolean).join('  ·  '), margin, 20)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.setTextColor(100, 100, 100)
-    doc.text('REGIEZETTEL', W - margin, 12, { align: 'right' })
-    doc.setFontSize(7)
-    doc.text(`Nr. ${data.auftragNr}`, W - margin, 19, { align: 'right' })
-    doc.text(`Datum: ${data.datum ? new Date(data.datum).toLocaleDateString('de-DE') : todayStr()}`, W - margin, 24, { align: 'right' })
-
-    let y = 40
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    doc.setTextColor(136, 136, 136)
-    doc.text('AUFTRAGGEBER', margin, y)
-    doc.text('AUSFÜHRENDES UNTERNEHMEN', W/2 + 4, y)
-    y += 5
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(9.5)
-    doc.setTextColor(26, 26, 26)
-    doc.text(data.kundeName || '—', margin, y)
-    doc.text(data.firmaName || '—', W/2 + 4, y)
-    doc.setFontSize(8.5)
-    doc.setTextColor(80, 80, 80)
-    if (data.kundeStrasse) doc.text(data.kundeStrasse, margin, y + 5)
-    if (data.kundePlzOrt)  doc.text(data.kundePlzOrt, margin, y + 10)
-
-    y += 22
-    doc.setDrawColor(216, 208, 196)
-    doc.setLineWidth(0.4)
-    doc.line(margin, y, W - margin, y)
-
-    y += 8
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    doc.setTextColor(136, 136, 136)
-    doc.text('ARBEITSZEIT & FAHRT', margin, y)
-    y += 6
-
-    autoTable(doc, {
-      startY: y, head: [],
-      body: [
-        ['Arbeitsstunden', `${data.arbeitsstunden} h`],
-        ['Fahrtzeit', `${data.fahrtzeit} Min.`],
-        ['Fahrtstrecke (einfach)', `${data.fahrtkmEinfach} km`],
-        ['Stundenlohn (netto)', `${data.stundenlohn.toFixed(2)} €/h`],
-        ['km-Pauschale', `${data.kmPauschale.toFixed(2)} €/km`],
-      ],
-      theme: 'plain', margin: { left: margin, right: margin },
-      styles: { fontSize: 8.5, cellPadding: 1.8, textColor: [26, 26, 26] },
-      columnStyles: { 0: { cellWidth: 60, textColor: [80, 80, 80] }, 1: { cellWidth: 40, fontStyle: 'bold', halign: 'right' } },
-    })
-
-    y = (doc as any).lastAutoTable.finalY + 8
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
-    doc.setTextColor(136, 136, 136)
-    doc.text('MATERIAL & LIEFERUNGEN', margin, y)
-    y += 4
-
-    autoTable(doc, {
-      startY: y,
-      head: [['Bezeichnung', 'Menge', 'Einheit', 'EP netto', 'GP netto']],
-      body: data.positionen.map(p => [p.beschreibung, p.menge.toString(), p.einheit, fmtEur(p.einzelpreis), fmtEur(p.menge * p.einzelpreis)]),
-      theme: 'striped', margin: { left: margin, right: margin },
-      headStyles: { fillColor: [26, 26, 26], textColor: [153, 153, 153], fontSize: 7, fontStyle: 'bold' },
-      bodyStyles: { fontSize: 8.5, textColor: [26, 26, 26] },
-      columnStyles: { 0: { cellWidth: 'auto' }, 1: { halign: 'right', cellWidth: 18 }, 2: { cellWidth: 18 }, 3: { halign: 'right', cellWidth: 25 }, 4: { halign: 'right', cellWidth: 28, fontStyle: 'bold' } },
-    })
-
-    y = (doc as any).lastAutoTable.finalY + 8
-    autoTable(doc, {
-      startY: y, head: [],
-      body: [
-        ['Arbeitslohn (netto)', fmtEur(ergebnis.arbeitslohn)],
-        ['Fahrtkosten (netto)', fmtEur(ergebnis.fahrtkostenNetto)],
-        [`Material inkl. ${data.materialAufschlag}% Aufschlag`, fmtEur(ergebnis.materialMitAuf)],
-        ['Nettobetrag', fmtEur(ergebnis.netto)],
-        [`MwSt. ${data.mwst}%`, fmtEur(ergebnis.mwstBetrag)],
-      ],
-      theme: 'plain', margin: { left: W/2, right: margin },
-      styles: { fontSize: 9, cellPadding: 1.8 },
-      columnStyles: { 0: { textColor: [100, 100, 100] }, 1: { halign: 'right', fontStyle: 'bold', textColor: [26, 26, 26] } },
-    })
-
-    y = (doc as any).lastAutoTable.finalY + 2
-    doc.setFillColor(26, 26, 26)
-    doc.rect(W/2, y, W/2 - margin, 10, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.setTextColor(245, 197, 24)
-    doc.text('RECHNUNGSBETRAG', W/2 + 3, y + 6.5)
-    doc.setTextColor(255, 255, 255)
-    doc.text(fmtEur(ergebnis.brutto), W - margin - 1, y + 6.5, { align: 'right' })
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
-    doc.setTextColor(180, 180, 180)
-    doc.text('Erstellt mit flow-gen.ai/handwerk/elektro-regiezettel', margin, 290)
-    doc.text(todayStr(), W - margin, 290, { align: 'right' })
-
-    doc.save(`Regiezettel_${data.auftragNr}.pdf`)
-    setLoadingPDF(false)
+  const handleNeu = () => {
+    speicher(s => { s.removeItem(KAUF); s.removeItem(ENTWURF) })
+    setKaufId('')
+    setPaid(false)
+    setHasUsedFree(false)
+    setMeldung('')
+    // Betrieb und Sätze behalten, nur Auftrag und Kunde leeren
+    setData(prev => ({
+      ...prev, kundeName: '', kundeStrasse: '', kundePlzOrt: '',
+      auftragNr: neueNummer(), datum: heute(), positionen: [],
+    }))
   }
 
   return (
@@ -335,14 +246,14 @@ export default function ElektroRegiezettel() {
             <div style={S.modalAccent} />
             <div style={S.modalTitle}>Regiezettel als<br />PDF exportieren</div>
             <div style={S.modalSub}>
-              Dein Regiezettel ist fertig berechnet. Für den druckfertigen PDF-Export einmalig 7 € —
+              Dein Regiezettel ist fertig berechnet. Für den druckfertigen PDF-Export einmalig {PREIS_TEXT} —
               kein Abo, keine versteckten Kosten.
             </div>
             <ul style={S.checkList}>
               {[
                 'DIN A4, druckoptimiert, sofort versendbar',
-                'Alle Positionen, MwSt-Ausweis, Firmenlogo-Bereich',
-                'Unbegrenzte Downloads des generierten PDFs',
+                'Alle Positionen, MwSt-Ausweis, Ihre Firmendaten',
+                `1 Regiezettel, ${GUELTIG_STUNDEN} Stunden lang herunterladbar und korrigierbar`,
                 'Auftragsnummer & Datum automatisch eingetragen',
               ].map((item, i) => (
                 <li key={i} style={S.checkItem}>
@@ -353,7 +264,7 @@ export default function ElektroRegiezettel() {
             </ul>
             <div style={S.modalPrice}>Einmaliger Preis</div>
             <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '2.5rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '1.25rem' }}>
-              7,00 €
+              {PREIS_TEXT}
               <span style={{ fontSize: '1rem', fontWeight: 400, color: '#666', marginLeft: '0.5rem' }}>inkl. MwSt.</span>
             </div>
             <button style={{ ...S.btnPrimary, fontSize: '1rem' }} onClick={handleCheckout} disabled={loadingCheckout}>
@@ -379,7 +290,7 @@ export default function ElektroRegiezettel() {
           <h1 style={S.heroTitle}>Regiezettel<br />Generator</h1>
           <p style={S.heroSub}>Fahrtzeit, Stundenlohn, Material-Aufschlag und MwSt automatisch kalkuliert. Einmal eingeben — druckfertiges PDF in Sekunden.</p>
           <div style={S.heroBadges}>
-            {['Kein Abo', 'Sofort-Download', 'DIN A4 PDF', '7 € Einmalkauf'].map(b => (
+            {['Kein Abo', 'Sofort-Download', 'DIN A4 PDF', `${PREIS_TEXT} Einmalkauf`].map(b => (
               <span key={b} style={S.badge}>{b}</span>
             ))}
           </div>
@@ -486,26 +397,32 @@ export default function ElektroRegiezettel() {
                     {loadingPDF ? 'PDF wird erstellt...' : '↓ PDF herunterladen'}
                   </button>
                   <p style={{ ...S.priceNote, color: '#F5C518', marginTop: '0.5rem' }}>
-                    Zahlung bestätigt ✓
+                    Zahlung bestätigt ✓ Download {GUELTIG_STUNDEN} Stunden möglich
                   </p>
+                  <button style={S.btnSecondary} onClick={handleNeu}>
+                    Neuen Regiezettel beginnen
+                  </button>
                 </>
               ) : (
                 <>
                   <button style={S.btnPrimary} onClick={handleVorschau}>
-                    {hasUsedFree ? 'PDF kaufen — 7,00 €' : 'Kostenlose Vorschau'}
+                    {hasUsedFree ? `PDF kaufen — ${PREIS_TEXT}` : 'Kostenlose Vorschau'}
                   </button>
                   {!hasUsedFree && (
                     <button style={S.btnSecondary} onClick={() => setShowPaywall(true)}>
-                      PDF kaufen — 7,00 €
+                      PDF kaufen — {PREIS_TEXT}
                     </button>
                   )}
                   <p style={S.priceNote}>
                     {hasUsedFree
-                      ? 'Kalkulation ist fertig — PDF für 7 € freischalten'
-                      : '1× kostenlose Vorschau · PDF-Export für 7 €\neinmalig, kein Abo'
+                      ? `Kalkulation ist fertig — PDF für ${PREIS_TEXT} freischalten`
+                      : `Vorschau kostenlos · PDF-Export für ${PREIS_TEXT}, einmalig, kein Abo`
                     }
                   </p>
                 </>
+              )}
+              {meldung && (
+                <p role="alert" style={{ ...S.priceNote, color: '#FF9B8A' }}>{meldung}</p>
               )}
             </div>
           </div>

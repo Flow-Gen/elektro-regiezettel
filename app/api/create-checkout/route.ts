@@ -1,47 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Stripe from 'stripe'
+import { getStripe } from '../../../lib/stripe'
+import { PFAD, PREIS_CENT, bereinigeDaten } from '../../../lib/regiezettel'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-06-20',
-})
+// Nach der Zahlung muss der Kunde auf derselben Adresse landen, auf der er seine
+// Eingaben gemacht hat, denn die liegen im Browser je Adresse getrennt.
+const ERLAUBT = [
+  /^https:\/\/(www\.)?flow-gen\.ai$/,
+  /^https:\/\/elektro-regiezettel(-[a-z0-9-]+-flow-gen-6457s-projects)?\.vercel\.app$/,
+  /^http:\/\/localhost:\d+$/,
+]
 
 export async function POST(req: NextRequest) {
   try {
-    const { formData } = await req.json()
+    const body = await req.json().catch(() => null)
+    const daten = bereinigeDaten(body?.formData)
+    if (!daten) return NextResponse.json({ error: 'Die Eingaben sind unvollständig.' }, { status: 400 })
 
-    // FIX: Basis-URL aus dem Request ableiten wenn NEXT_PUBLIC_BASE_URL nicht gesetzt
-    // Verhindert den localhost-Fallback der den Stripe-Redirect bricht
-    const baseUrl =
-      process.env.NEXT_PUBLIC_BASE_URL ||
-      `${req.headers.get('x-forwarded-proto') ?? 'https'}://${req.headers.get('host')}`
+    const origin = req.headers.get('origin') ?? ''
+    const start = (ERLAUBT.some(r => r.test(origin)) ? origin : 'https://flow-gen.ai') + PFAD
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
       line_items: [
         {
-          price: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID!,
+          price_data: {
+            currency: 'eur',
+            unit_amount: PREIS_CENT,
+            product_data: { name: 'Elektro-Regiezettel als PDF' },
+          },
           quantity: 1,
         },
       ],
-      success_url: `${baseUrl}/success?paid=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/?cancelled=true`,
+      success_url: `${start}?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${start}?cancelled=true`,
       locale: 'de',
       payment_method_types: ['card', 'paypal', 'klarna'],
       metadata: {
         niche_id: 'elektro-regiezettel',
-        firma: formData?.firmaName || '',
-        auftragNr: formData?.auftragNr || '',
-        brutto: String(formData?.brutto || ''),
+        firma: daten.firmaName,
+        auftragNr: daten.auftragNr,
       },
     })
 
-    if (!session.url) {
-      return NextResponse.json({ error: 'Keine Checkout-URL erhalten' }, { status: 500 })
-    }
-
+    if (!session.url) throw new Error('Keine Checkout-URL erhalten')
     return NextResponse.json({ url: session.url })
   } catch (err: any) {
     console.error('[CHECKOUT ERROR]', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: 'Die Zahlung konnte nicht gestartet werden.' }, { status: 500 })
   }
 }
