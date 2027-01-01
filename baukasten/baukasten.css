@@ -1,0 +1,95 @@
+.rg { min-height: 100vh; background: #F5F0E8; color: #1A1A1A; font-family: 'Barlow', sans-serif; font-size: 1.05rem; line-height: 1.65; }
+.rg *, .rg-fuss * { box-sizing: border-box; }
+.rg-kopf { background: #1A1A1A; border-bottom: 4px solid #F5C518; padding: 0.9rem 1.25rem; display: flex; justify-content: space-between; gap: 1rem; }
+.rg-kopf a { color: #F5C518; text-decoration: none; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1.05rem; }
+.rg-kopf a + a { color: #FFF; }
+.rg main { max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+.rg h1, .rg h2, .rg h3 { font-family: 'Barlow Condensed', sans-serif; line-height: 1.15; text-wrap: balance; }
+.rg h1 { font-size: clamp(2.1rem, 6vw, 3.1rem); font-weight: 800; margin: 0.5rem 0 1rem; }
+.rg h2 { font-size: 1.7rem; font-weight: 700; margin: 2.5rem 0 0.75rem; }
+.rg h3 { font-size: 1.25rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
+.rg a { color: #1A1A1A; text-decoration-color: #B8920A; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rg .rg-kopf a { text-decoration: none; color: #F5C518; }
+.rg .rg-kopf a + a { color: #FFF; }
+.rg a:focus-visible, .rg input:focus-visible { outline: 3px solid #B8920A; outline-offset: 2px; }
+.rg li { margin-bottom: 0.45rem; }
+.rg .pfad { font-size: 0.9rem; color: #5E564B; margin: 0; }
+.rg .kurz { background: #FFF; border: 1px solid #D8D0C4; padding: 1.1rem 1.25rem; font-size: 1.12rem; margin: 0 0 1rem; }
+.rg .stand { font-size: 0.9rem; color: #5E564B; }
+.rg .tabelle { overflow-x: auto; margin: 1rem 0; background: #FFF; border: 1px solid #D8D0C4; }
+.rg table { border-collapse: collapse; width: 100%; font-size: 0.98rem; line-height: 1.45; }
+.rg th { background: #1A1A1A; color: #FFF; text-align: left; font-weight: 600; }
+.rg th, .rg td { padding: 0.6rem 0.8rem; vertical-align: top; }
+.rg tbody tr + tr td { border-top: 1px solid #EDE8E0; }
+.rg .zahl { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rg .summe td { font-weight: 600; background: #FBF3D0; }
+.rg blockquote { margin: 1rem 0; padding: 0.4rem 1.25rem; background: #FFF; border: 1px solid #D8D0C4; }
+.rg a.knopf { display: inline-block; background: #F5C518; color: #1A1A1A; text-decoration: none; font-weight: 600; padding: 0.8rem 1.3rem; }
+.rg a.knopf:hover { background: #FFD83D; }
+.rg .werkzeug { background: #1A1A1A; color: #FFF; padding: 1.5rem; margin: 3rem 0 0; }
+.rg .werkzeug h2 { margin: 0 0 0.5rem; }
+.rg .rechner { background: #FFF; border: 1px solid #D8D0C4; padding: 1.25rem; }
+.rg .rechner .felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; align-items: end; }
+.rg .rechner label { display: block; font-size: 0.92rem; margin-bottom: 0.25rem; }
+.rg .rechner input { width: 100%; font: inherit; padding: 0.55rem 0.7rem; border: 1px solid #8C8375; background: #FFF; color: #1A1A1A; }
+.rg .rechner output { display: block; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #D8D0C4; font-variant-numeric: tabular-nums; }
+.rg .rechner output strong { display: block; font-size: 1.35rem; }
+.rg .quellen { font-size: 0.95rem; }
+.rg .quellen a { overflow-wrap: anywhere; }
+.rg .liste { list-style: none; padding: 0; }
+.rg .liste li { background: #FFF; border: 1px solid #D8D0C4; padding: 1rem 1.25rem; margin-bottom: 0.75rem; }
+.rg .liste a { font-weight: 600; font-size: 1.12rem; }
+.rg .liste p { margin: 0.25rem 0 0; }
+.rg-fuss { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; padding: 1.5rem; border-top: 1px solid #D8D0C4; font-family: 'Barlow', sans-serif; font-size: 0.95rem; }
+.rg-fuss a { color: #1A1A1A; }
+.tool-ratgeber { max-width: 900px; margin: 0 auto; padding: 0 1.5rem 2rem; line-height: 1.6; }
+.tool-ratgeber h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 1.6rem; margin: 0 0 0.5rem; }
+.tool-ratgeber ul { columns: 2 280px; padding-left: 1.2rem; margin: 0; }
+.tool-ratgeber li { margin-bottom: 0.4rem; break-inside: avoid; }
+.tool-ratgeber a { color: #1A1A1A; }
+
+/* Generator: Felder und Tabelle */
+.tool-felder { display: grid; gap: 0.75rem 1rem; }
+.tool-felder-1 { grid-template-columns: minmax(0, 1fr); }
+.tool-felder-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tool-felder-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tool-felder-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tool-feld { display: flex; flex-direction: column; gap: 0.3rem; }
+.tool-breit { grid-column: 1 / -1; }
+.tool-feld label { font-family: 'Barlow Condensed', sans-serif; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: #888; }
+.tool-feld input, .tool-feld textarea, .tool-feld select { box-sizing: border-box; width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #D8D0C4; border-radius: 0; background: #FFF; color: #1A1A1A; font-family: 'Barlow', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.15s; }
+.tool-feld input:focus, .tool-feld textarea:focus, .tool-feld select:focus { border-color: #F5C518; }
+.tool-feld textarea { resize: vertical; line-height: 1.5; }
+.tool-feld-zahl label { font-size: 0.62rem; letter-spacing: 0.12em; line-height: 1.3; }
+.tool-feld-zahl input { font-family: 'Barlow Condensed', sans-serif; font-size: 1rem; font-weight: 600; }
+.tool-feld-haken { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 0.6rem; }
+.tool-feld-haken input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: #1A1A1A; }
+.tool-zeile { display: grid; grid-template-columns: var(--spalten); align-items: center; padding: 0.5rem 0.75rem; border-bottom: 1px solid #EDE8E0; }
+.tool-zeile-kopf { background: #1A1A1A; border: 0; font: 700 0.6rem 'Barlow Condensed', sans-serif; letter-spacing: 0.15em; text-transform: uppercase; color: #999; }
+.tool-zeile .rechts { text-align: right; }
+.tool-zeile label span { display: none; }
+.tool-zeile input { box-sizing: border-box; width: 100%; padding: 0.2rem 0; border: 0; background: transparent; outline: none; color: #1A1A1A; font-family: 'Barlow', sans-serif; font-size: 0.85rem; }
+.tool-zeile input:focus { background: #FBF3D0; }
+.tool-zeile .rechts input { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; text-align: right; }
+.tool-zeile button { display: flex; align-items: center; justify-content: center; padding: 0.1rem 0.3rem; border: 0; background: none; color: #CCC; font-size: 1rem; cursor: pointer; }
+
+/* Generator: auf dem Handy steht die Kalkulation unter dem Formular statt außerhalb des Bildschirms. */
+.tool-spalten { display: grid; grid-template-columns: 1fr 300px; gap: 2rem; align-items: start; }
+@media (max-width: 760px) {
+  .tool-spalten { grid-template-columns: minmax(0, 1fr); }
+  /* Felder untereinander, Zahlen zu zweit. Ab 16px Schrift zoomt das iPhone beim Antippen nicht hinein. */
+  .tool-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-feld-text, .tool-feld-datum, .tool-feld-auswahl, .tool-feld-haken { grid-column: 1 / -1; }
+  .tool-feld input, .tool-feld textarea, .tool-feld select { font-size: 16px; }
+  .tool-feld label { font-size: 0.78rem; letter-spacing: 0.08em; color: #6B6357; }
+  /* Jede Tabellenzeile wird eine Karte: erste Spalte über die ganze Breite, der Rest darunter */
+  .tool-zeile-kopf { display: none; }
+  .tool-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; padding: 0.75rem; }
+  .tool-zeile label { flex: 1 1 56px; }
+  .tool-zeile label:first-child { flex-basis: 100%; }
+  .tool-zeile label span { display: block; font: 600 0.78rem 'Barlow Condensed', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6B6357; }
+  .tool-zeile input, .tool-zeile .rechts input { font-size: 16px; padding: 0.4rem 0; border-bottom: 1px solid #D8D0C4; text-align: left; }
+  .tool-zeile button { min-width: 44px; min-height: 44px; font-size: 1.4rem; color: #6B6357; }
+  .rg table { font-size: 0.92rem; hyphens: auto; }
+  .rg th, .rg td { padding: 0.5rem 0.55rem; }
+}
