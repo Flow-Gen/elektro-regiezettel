@@ -18,11 +18,12 @@ const nextConfig = {
       beforeFiles: [
         { source: '/', destination: REGIEZETTEL },
         {
-          source: '/:erster((?!(?:handwerk|downloads|_next|_vercel)(?:/|$))[^/]+)/:rest*',
+          source: '/:erster((?!(?:handwerk|downloads|seitenliste|_next|_vercel)(?:/|$))[^/]+)/:rest*',
           destination: `${REGIEZETTEL}/:erster/:rest*`,
         },
         { source: `${REGIEZETTEL}/_next/:path*`, destination: '/_next/:path*' },
         { source: `${REGIEZETTEL}/api/webhook`, destination: '/api/webhook' },
+        { source: '/handwerk/:werkzeug/sitemap.xml', destination: '/seitenliste/:werkzeug' },
         { source: '/handwerk/:werkzeug/:datei([^/]+\\.pdf)', destination: '/downloads/:werkzeug/:datei' },
       ],
     }

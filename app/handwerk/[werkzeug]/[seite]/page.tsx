@@ -65,7 +65,7 @@ export default async function RatgeberSeite({ params }: Props) {
         <a className="knopf" href={PFAD}>{kasten.knopf}</a>
       </section>
 
-      <h2>Passt dazu</h2>
+      {seite.verwandt.length > 0 && <h2>Passt dazu</h2>}
       <ul>
         {seite.verwandt.map(slug => {
           const r = findeRatgeber(w, slug)
