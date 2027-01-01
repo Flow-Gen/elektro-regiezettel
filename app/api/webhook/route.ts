@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type Stripe from 'stripe'
-import { getStripe } from '../../../lib/stripe'
+import { getStripe } from '../../../baukasten/stripe'
 
+// Ein Webhook für alle Werkzeuge. Welches gekauft wurde, steht in metadata.niche_id.
 // Webhook-Signatur verifizieren (wichtig für Produktion!)
 export async function POST(req: NextRequest) {
   const body = await req.text()
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       // await resend.emails.send({
       //   from: 'noreply@flow-gen.ai',
       //   to: customerEmail,
-      //   subject: `Dein Regiezettel PDF – Auftrag ${auftragNr}`,
+      //   subject: `Dein PDF – Auftrag ${auftragNr}`,
       //   html: `<p>Danke! <a href="...">PDF herunterladen</a></p>`,
       // })
       

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "pruefe": "node pruefung/pruefe.mjs"
   },
   "dependencies": {
     "jspdf": "^4.2.1",
