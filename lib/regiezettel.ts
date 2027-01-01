@@ -28,14 +28,28 @@ export interface RegieDaten {
   kundePlzOrt: string
   auftragNr: string
   datum: string
+  /** Ausgeführte Arbeiten, mehrzeilig. */
+  taetigkeit: string
   fahrtzeit: number
   fahrtkmEinfach: number
   arbeitsstunden: number
   stundenlohn: number
   kmPauschale: number
   materialAufschlag: number
+  /** Aufschlag im PDF nicht nennen, sondern in die Einzelpreise einrechnen. */
+  aufschlagAusblenden: boolean
   mwst: number
   positionen: Position[]
+}
+
+/** Materialpreise, wie sie im PDF stehen. Ausgeblendeter Aufschlag steckt schon im Einzelpreis. */
+export function materialZeilen(d: RegieDaten) {
+  const faktor = 1 + d.materialAufschlag / 100
+  return d.positionen.map(p => {
+    const ep = d.aufschlagAusblenden ? round2(p.einzelpreis * faktor) : p.einzelpreis
+    const gp = p.menge * ep
+    return { ...p, einzelpreis: ep, gesamtpreis: d.aufschlagAusblenden ? round2(gp) : gp }
+  })
 }
 
 export function calcErgebnis(d: RegieDaten) {
@@ -43,7 +57,10 @@ export function calcErgebnis(d: RegieDaten) {
   const fahrtzeit_h      = d.fahrtzeit / 60
   const arbeitslohn      = (d.arbeitsstunden + fahrtzeit_h) * d.stundenlohn
   const materialNetto    = d.positionen.reduce((s, p) => s + p.menge * p.einzelpreis, 0)
-  const materialMitAuf   = materialNetto * (1 + d.materialAufschlag / 100)
+  // Ausgeblendet: aus den gerundeten Zeilen summieren, damit der Kunde die Summe nachrechnen kann
+  const materialMitAuf   = d.aufschlagAusblenden
+    ? materialZeilen(d).reduce((s, p) => s + p.gesamtpreis, 0)
+    : materialNetto * (1 + d.materialAufschlag / 100)
   const netto            = arbeitslohn + fahrtkostenNetto + materialMitAuf
   const mwstBetrag       = netto * (d.mwst / 100)
   const brutto           = netto + mwstBetrag
@@ -62,6 +79,10 @@ function round2(n: number) { return Math.round(n * 100) / 100 }
 export function fmtEur(n: number) {
   return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 }
+/** Zahl mit Komma, ohne unnötige Nullen: 4,5 */
+export function fmtZahl(n: number) {
+  return n.toLocaleString('de-DE', { maximumFractionDigits: 3 })
+}
 export function todayStr() {
   return new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day:'2-digit', month:'2-digit', year:'numeric' })
 }
@@ -75,7 +96,10 @@ const ZAHLFELDER = [
   'kmPauschale', 'materialAufschlag', 'mwst',
 ] as const
 
-const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : '')
+/** Obergrenze für die Arbeitsbeschreibung, gilt auch im Formular. */
+export const TAETIGKEIT_MAX = 2000
+
+const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
 const zahl = (v: unknown) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, -1e7), 1e7) : 0
 
@@ -88,6 +112,9 @@ export function bereinigeDaten(roh: unknown): RegieDaten | null {
   for (const k of TEXTFELDER) d[k] = text(r[k])
   for (const k of ZAHLFELDER) d[k] = zahl(r[k])
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.datum as string) || isNaN(Date.parse(d.datum as string))) d.datum = ''
+  // Fehlen in Entwürfen, die vor diesen Feldern gespeichert wurden
+  d.taetigkeit = text(r.taetigkeit, TAETIGKEIT_MAX)
+  d.aufschlagAusblenden = r.aufschlagAusblenden === true
   d.positionen = r.positionen.map((p: any, i: number) => ({
     id: text(p?.id) || String(i),
     beschreibung: text(p?.beschreibung),
