@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import {
-  PFAD, PREIS_TEXT, GUELTIG_STUNDEN, bereinigeDaten, calcErgebnis, fmtEur,
+  PFAD, PREIS_TEXT, GUELTIG_STUNDEN, TAETIGKEIT_MAX, bereinigeDaten, calcErgebnis, fmtEur,
   type Position, type RegieDaten,
 } from '../lib/regiezettel'
 import { RatgeberLinks } from '../ratgeber/tool-links'
@@ -29,8 +29,9 @@ const INITIAL: RegieDaten = {
   kundeName: '', kundeStrasse: '', kundePlzOrt: '',
   auftragNr: '',
   datum: '',
+  taetigkeit: '',
   fahrtzeit: 30, fahrtkmEinfach: 15, arbeitsstunden: 4,
-  stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, mwst: 19,
+  stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, aufschlagAusblenden: false, mwst: 19,
   positionen: [
     { id: '1', beschreibung: 'NYM-J 3x1,5mm² Mantelleitung', menge: 20, einheit: 'm', einzelpreis: 1.20 },
     { id: '2', beschreibung: 'Unterputz-Steckdose mit Rahmen', menge: 3, einheit: 'Stk', einzelpreis: 8.50 },
@@ -232,7 +233,7 @@ export default function ElektroRegiezettel() {
     setMeldung('')
     // Betrieb und Sätze behalten, nur Auftrag und Kunde leeren
     setData(prev => ({
-      ...prev, kundeName: '', kundeStrasse: '', kundePlzOrt: '',
+      ...prev, kundeName: '', kundeStrasse: '', kundePlzOrt: '', taetigkeit: '',
       auftragNr: neueNummer(), datum: heute(), positionen: [],
     }))
   }
@@ -253,6 +254,7 @@ export default function ElektroRegiezettel() {
               {[
                 'DIN A4, druckoptimiert, sofort versendbar',
                 'Alle Positionen, MwSt-Ausweis, Ihre Firmendaten',
+                'Mit Arbeitsbeschreibung und Feldern für die Unterschriften',
                 `1 Regiezettel, ${GUELTIG_STUNDEN} Stunden lang herunterladbar und korrigierbar`,
                 'Auftragsnummer & Datum automatisch eingetragen',
               ].map((item, i) => (
@@ -328,6 +330,19 @@ export default function ElektroRegiezettel() {
             </div>
 
             <div style={S.section}>
+              <div style={S.sectionHead}>Ausgeführte Arbeiten<div style={S.sectionLine} /></div>
+              <div style={S.fieldWrap}>
+                <label style={S.label} htmlFor="taetigkeit">Was wurde gemacht?</label>
+                <textarea
+                  id="taetigkeit" rows={4} maxLength={TAETIGKEIT_MAX}
+                  style={{ ...S.input, resize: 'vertical', lineHeight: 1.5 }}
+                  value={data.taetigkeit} onChange={e => set('taetigkeit', e.target.value)}
+                  placeholder="Zuleitung Kochfeld neu verlegt, 5 x 2,5 mm², ca. 9 m. Altleitung stillgelegt."
+                />
+              </div>
+            </div>
+
+            <div style={S.section}>
               <div style={S.sectionHead}>Arbeitszeit & Fahrt<div style={S.sectionLine} /></div>
               <div style={S.grid3}>
                 <NumField label="Arbeitsstunden (h)" value={data.arbeitsstunden} onChange={v => set('arbeitsstunden', v)} step={0.5} />
@@ -344,6 +359,19 @@ export default function ElektroRegiezettel() {
                 <NumField label="Material-Aufschlag (%)" value={data.materialAufschlag} onChange={v => set('materialAufschlag', v)} step={1} />
                 <NumField label="MwSt. (%)" value={data.mwst} onChange={v => set('mwst', v)} step={1} />
               </div>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', marginTop: '1rem', fontSize: '0.85rem', lineHeight: 1.5, cursor: 'pointer' }}>
+                <input
+                  type="checkbox" checked={data.aufschlagAusblenden}
+                  onChange={e => set('aufschlagAusblenden', e.target.checked)}
+                  style={{ width: 18, height: 18, marginTop: '0.1rem', flexShrink: 0, accentColor: '#F5C518' }}
+                />
+                <span>
+                  Material-Aufschlag im PDF nicht zeigen
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: '#777' }}>
+                    Er wird dann in die Einzelpreise eingerechnet. Nicht verwenden, wenn Abrechnung zum Einkaufspreis vereinbart ist.
+                  </span>
+                </span>
+              </label>
             </div>
 
             <div style={S.section}>
