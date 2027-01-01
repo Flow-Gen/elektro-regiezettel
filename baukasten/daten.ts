@@ -1,3 +1,4 @@
+import { LANGTEXT_MAX } from './format'
 import type { Definition, Feld } from './typen'
 
 const text = (v: unknown, laenge = 200) => (typeof v === 'string' ? v.slice(0, laenge) : '')
@@ -8,6 +9,7 @@ const gleicheArt = (muster: unknown, v: unknown) => (typeof muster === 'number' 
 /**
  * Macht aus beliebigen Daten (Browser, Zwischenspeicher) gültige Formulardaten oder null.
  * Welche Felder es gibt und ob sie Text oder Zahl sind, ergibt sich aus der Definition.
+ * Felder, die in einem älteren Entwurf noch fehlen, werden leer ergänzt.
  */
 export function bereinige<D extends object>(w: Definition<D>, roh: unknown): D | null {
   if (!roh || typeof roh !== 'object') return null
@@ -38,7 +40,7 @@ export function bereinige<D extends object>(w: Definition<D>, roh: unknown): D |
     } else if (feld?.typ === 'auswahl') {
       d[name] = feld.optionen?.includes(wert as string) ? wert : start
     } else {
-      d[name] = feld?.typ === 'langtext' ? text(wert, 3000) : gleicheArt(start, wert)
+      d[name] = feld?.typ === 'langtext' ? text(wert, LANGTEXT_MAX) : gleicheArt(start, wert)
     }
   }
   return d as D

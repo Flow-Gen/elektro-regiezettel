@@ -24,14 +24,28 @@ export interface RegieDaten {
   kundePlzOrt: string
   auftragNr: string
   datum: string
+  /** Ausgeführte Arbeiten, mehrzeilig. */
+  taetigkeit: string
   fahrtzeit: number
   fahrtkmEinfach: number
   arbeitsstunden: number
   stundenlohn: number
   kmPauschale: number
   materialAufschlag: number
+  /** Aufschlag im PDF nicht nennen, sondern in die Einzelpreise einrechnen. */
+  aufschlagAusblenden: boolean
   mwst: number
   positionen: Position[]
+}
+
+/** Materialpreise, wie sie im PDF stehen. Ausgeblendeter Aufschlag steckt schon im Einzelpreis. */
+export function materialZeilen(d: RegieDaten) {
+  const faktor = 1 + d.materialAufschlag / 100
+  return d.positionen.map(p => {
+    const ep = d.aufschlagAusblenden ? runde(p.einzelpreis * faktor) : p.einzelpreis
+    const gp = p.menge * ep
+    return { ...p, einzelpreis: ep, gesamtpreis: d.aufschlagAusblenden ? runde(gp) : gp }
+  })
 }
 
 export function calcErgebnis(d: RegieDaten) {
@@ -39,7 +53,10 @@ export function calcErgebnis(d: RegieDaten) {
   const fahrtzeit_h      = d.fahrtzeit / 60
   const arbeitslohn      = (d.arbeitsstunden + fahrtzeit_h) * d.stundenlohn
   const materialNetto    = d.positionen.reduce((s, p) => s + p.menge * p.einzelpreis, 0)
-  const materialMitAuf   = materialNetto * (1 + d.materialAufschlag / 100)
+  // Ausgeblendet: aus den gerundeten Zeilen summieren, damit der Kunde die Summe nachrechnen kann
+  const materialMitAuf   = d.aufschlagAusblenden
+    ? materialZeilen(d).reduce((s, p) => s + p.gesamtpreis, 0)
+    : materialNetto * (1 + d.materialAufschlag / 100)
   const netto            = arbeitslohn + fahrtkostenNetto + materialMitAuf
   const mwstBetrag       = netto * (d.mwst / 100)
   const brutto           = netto + mwstBetrag
@@ -85,6 +102,7 @@ export const definition: Definition<RegieDaten> = {
     punkte: [
       'DIN A4, druckoptimiert, sofort versendbar',
       'Alle Positionen, MwSt-Ausweis, Ihre Firmendaten',
+      'Mit Arbeitsbeschreibung und Feldern für die Unterschriften',
       `1 Regiezettel, ${GUELTIG_STUNDEN} Stunden lang herunterladbar und korrigierbar`,
       'Auftragsnummer & Datum automatisch eingetragen',
     ],
@@ -99,15 +117,16 @@ export const definition: Definition<RegieDaten> = {
     kundeName: '', kundeStrasse: '', kundePlzOrt: '',
     auftragNr: '',
     datum: '',
+    taetigkeit: '',
     fahrtzeit: 30, fahrtkmEinfach: 15, arbeitsstunden: 4,
-    stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, mwst: 19,
+    stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, aufschlagAusblenden: false, mwst: 19,
     positionen: [
       { id: '1', beschreibung: 'NYM-J 3x1,5mm² Mantelleitung', menge: 20, einheit: 'm', einzelpreis: 1.20 },
       { id: '2', beschreibung: 'Unterputz-Steckdose mit Rahmen', menge: 3, einheit: 'Stk', einzelpreis: 8.50 },
     ]
   },
   // Betrieb und Sätze behalten, nur Auftrag und Kunde leeren
-  beiNeu: { kundeName: '', kundeStrasse: '', kundePlzOrt: '', positionen: [] },
+  beiNeu: { kundeName: '', kundeStrasse: '', kundePlzOrt: '', taetigkeit: '', positionen: [] },
   abschnitte: [
     {
       titel: 'Ihr Betrieb', spalten: 2, felder: [
@@ -126,6 +145,14 @@ export const definition: Definition<RegieDaten> = {
       ],
     },
     {
+      titel: 'Ausgeführte Arbeiten', spalten: 1, felder: [
+        {
+          feld: 'taetigkeit', label: 'Was wurde gemacht?', typ: 'langtext',
+          platzhalter: 'Zuleitung Kochfeld neu verlegt, 5 x 2,5 mm², ca. 9 m. Altleitung stillgelegt.',
+        },
+      ],
+    },
+    {
       titel: 'Arbeitszeit & Fahrt', spalten: 3, felder: [
         { feld: 'arbeitsstunden', label: 'Arbeitsstunden (h)', typ: 'zahl', schritt: 0.5 },
         { feld: 'fahrtzeit', label: 'Fahrtzeit (Min.)', typ: 'zahl', schritt: 5 },
@@ -138,6 +165,10 @@ export const definition: Definition<RegieDaten> = {
         { feld: 'kmPauschale', label: 'km-Pauschale (€)', typ: 'zahl', schritt: 0.05 },
         { feld: 'materialAufschlag', label: 'Material-Aufschlag (%)', typ: 'zahl' },
         { feld: 'mwst', label: 'MwSt. (%)', typ: 'zahl' },
+        {
+          feld: 'aufschlagAusblenden', label: 'Material-Aufschlag im PDF nicht zeigen', typ: 'haken',
+          hinweis: 'Er wird dann in die Einzelpreise eingerechnet. Nicht verwenden, wenn Abrechnung zum Einkaufspreis vereinbart ist.',
+        },
       ],
     },
     {

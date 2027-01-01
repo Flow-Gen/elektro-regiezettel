@@ -37,7 +37,7 @@ export const seite: Ratgeber = {
         <tr><td>Wofür</td><td>Zeiten und Material vor Ort festhalten</td><td>Beträge ausrechnen</td></tr>
         <tr><td>Ausfüllen</td><td>mit dem Stift</td><td>am Handy oder Rechner</td></tr>
         <tr><td>Rechnet Lohn, Fahrt, Aufschlag und MwSt.</td><td>nein</td><td>ja</td></tr>
-        <tr><td>Feld für Tätigkeit und Unterschrift</td><td>ja</td><td>nein</td></tr>
+        <tr><td>Feld für Tätigkeit und Unterschrift</td><td>ja</td><td>ja</td></tr>
         <tr><td>Preis</td><td>kostenlos</td><td>Rechnen kostenlos, PDF {PREIS_TEXT}</td></tr>
       </tbody>
     </table></div>

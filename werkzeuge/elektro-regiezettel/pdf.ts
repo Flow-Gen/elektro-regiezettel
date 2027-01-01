@@ -1,10 +1,12 @@
 import { Beleg } from '../../baukasten/pdf'
-import { fmtEur } from '../../baukasten/format'
-import { PFAD, calcErgebnis, type RegieDaten } from './definition'
+import { fmtEur, fmtZahl } from '../../baukasten/format'
+import { PFAD, calcErgebnis, materialZeilen, type RegieDaten } from './definition'
 
 /** Erzeugt das PDF. Läuft nur auf dem Server, nachdem die Zahlung geprüft wurde. */
 export function erstellePdf(d: RegieDaten): ArrayBuffer {
   const e = calcErgebnis(d)
+  const material = materialZeilen(d)
+  const aufschlagZeigen = !d.aufschlagAusblenden && d.materialAufschlag !== 0
   return new Beleg({
     firma: d.firmaName, anschrift: [d.firmaStrasse, d.firmaPlzOrt, d.firmaTel],
     titel: 'Regiezettel', nummer: d.auftragNr, datum: d.datum,
@@ -13,12 +15,13 @@ export function erstellePdf(d: RegieDaten): ArrayBuffer {
       { titel: 'Auftraggeber', zeilen: [d.kundeName, d.kundeStrasse, d.kundePlzOrt] },
       { titel: 'Ausführendes Unternehmen', zeilen: [d.firmaName] },
     )
+    .text('Ausgeführte Arbeiten', d.taetigkeit)
     .werte('Arbeitszeit & Fahrt', [
-      ['Arbeitsstunden', `${d.arbeitsstunden} h`],
-      ['Fahrtzeit', `${d.fahrtzeit} Min.`],
-      ['Fahrtstrecke (einfach)', `${d.fahrtkmEinfach} km`],
-      ['Stundenlohn (netto)', `${d.stundenlohn.toFixed(2)} €/h`],
-      ['km-Pauschale', `${d.kmPauschale.toFixed(2)} €/km`],
+      ['Arbeitsstunden', `${fmtZahl(d.arbeitsstunden)} h`],
+      ['Fahrtzeit', `${fmtZahl(d.fahrtzeit)} Min.`],
+      ['Fahrtstrecke (einfach)', `${fmtZahl(d.fahrtkmEinfach)} km`],
+      ['Stundenlohn (netto)', `${fmtEur(d.stundenlohn)}/h`],
+      ['km-Pauschale', `${fmtEur(d.kmPauschale)}/km`],
     ])
     .tabelle('Material & Lieferungen', [
       { titel: 'Bezeichnung' },
@@ -26,13 +29,14 @@ export function erstellePdf(d: RegieDaten): ArrayBuffer {
       { titel: 'Einheit', breite: 18 },
       { titel: 'EP netto', breite: 25, rechts: true },
       { titel: 'GP netto', breite: 28, rechts: true, fett: true },
-    ], d.positionen.map(p => [p.beschreibung, String(p.menge), p.einheit, fmtEur(p.einzelpreis), fmtEur(p.menge * p.einzelpreis)]))
+    ], material.map(p => [p.beschreibung, fmtZahl(p.menge), p.einheit, fmtEur(p.einzelpreis), fmtEur(p.gesamtpreis)]))
     .summen([
-      ['Arbeitslohn (netto)', fmtEur(e.arbeitslohn)],
-      ['Fahrtkosten (netto)', fmtEur(e.fahrtkostenNetto)],
-      [`Material inkl. ${d.materialAufschlag}% Aufschlag`, fmtEur(e.materialMitAuf)],
+      ['Arbeitslohn inkl. Fahrtzeit', fmtEur(e.arbeitslohn)],
+      ['Fahrtkosten (Hin- und Rückweg)', fmtEur(e.fahrtkostenNetto)],
+      ...(material.length ? [[aufschlagZeigen ? `Material inkl. ${fmtZahl(d.materialAufschlag)} % Aufschlag` : 'Material', fmtEur(e.materialMitAuf)] as [string, string]] : []),
       ['Nettobetrag', fmtEur(e.netto)],
-      [`MwSt. ${d.mwst}%`, fmtEur(e.mwstBetrag)],
-    ], ['Rechnungsbetrag', fmtEur(e.brutto)])
+      [`MwSt. ${fmtZahl(d.mwst)} %`, fmtEur(e.mwstBetrag)],
+    ], ['Gesamtbetrag', fmtEur(e.brutto)])
+    .unterschriften('Datum, Unterschrift Monteur', 'Datum, Name und Unterschrift Auftraggeber')
     .fertig(PFAD)
 }

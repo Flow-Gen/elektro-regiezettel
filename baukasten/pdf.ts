@@ -3,6 +3,8 @@ import { autoTable } from 'jspdf-autotable'
 import { heuteText } from './format'
 
 const W = 210, H = 297, RAND = 18
+/** Tiefster Punkt für Inhalt, darunter steht die Fußzeile. */
+const UNTEN = 280
 const DUNKEL: [number, number, number] = [26, 26, 26]
 const GELB: [number, number, number] = [245, 197, 24]
 
@@ -16,22 +18,29 @@ export class Beleg {
 
   constructor(k: { firma: string; anschrift: string[]; titel: string; nummer: string; datum: string }) {
     const { doc } = this
-    doc.setFillColor(245, 240, 232)
-    doc.rect(0, 0, W, H, 'F')
+    const hintergrund = () => {
+      doc.setFillColor(245, 240, 232)
+      doc.rect(0, 0, W, H, 'F')
+    }
+    hintergrund()
+    doc.internal.events.subscribe('addPage', hintergrund)
+
     doc.setFillColor(...DUNKEL)
     doc.rect(0, 0, W, 28, 'F')
     doc.setFillColor(...GELB)
     doc.rect(0, 28, W, 2, 'F')
 
+    const firma = k.firma || 'Ihre Firma'
     this.schrift(14, GELB, true)
-    doc.text(k.firma || 'Ihre Firma', RAND, 12)
-    this.schrift(7.5, 153)
-    doc.text(k.anschrift.filter(Boolean).join('  ·  '), RAND, 20)
-    this.schrift(9, 100, true)
+    this.passend(firma, 14, 118)
+    doc.text(firma, RAND, 12)
+    this.schrift(8, 215)
+    doc.text(k.anschrift.filter(Boolean).join('  ·  '), RAND, 20, { maxWidth: 118 })
+    this.schrift(14, 255, true)
     doc.text(k.titel.toUpperCase(), W - RAND, 12, { align: 'right' })
-    doc.setFontSize(7)
-    doc.text(`Nr. ${k.nummer}`, W - RAND, 19, { align: 'right' })
-    doc.text(`Datum: ${k.datum ? new Date(k.datum).toLocaleDateString('de-DE') : heuteText()}`, W - RAND, 24, { align: 'right' })
+    this.schrift(9, 255)
+    doc.text(`Nr. ${k.nummer}`, W - RAND, 18.5, { align: 'right' })
+    doc.text(`Datum: ${k.datum ? k.datum.split('-').reverse().join('.') : heuteText()}`, W - RAND, 24, { align: 'right' })
   }
 
   private schrift(groesse: number, farbe: number | [number, number, number], fett = false) {
@@ -41,9 +50,16 @@ export class Beleg {
     else this.doc.setTextColor(...farbe)
   }
 
+  /** Verkleinert lange Namen, damit sie nicht in den Nachbarbereich laufen. */
+  private passend(text: string, groesse: number, maxBreite: number) {
+    this.doc.setFontSize(groesse)
+    const breite = this.doc.getTextWidth(text)
+    if (breite > maxBreite) this.doc.setFontSize(Math.max(5, groesse * maxBreite / breite))
+  }
+
   /** Neue Seite, wenn weniger als `hoehe` mm übrig sind */
   private platz(hoehe: number) {
-    if (this.y + hoehe <= H - 16) return
+    if (this.y + hoehe <= UNTEN) return
     this.doc.addPage()
     this.y = 20
   }
@@ -52,24 +68,23 @@ export class Beleg {
     this.y = (this.doc as any).lastAutoTable.finalY + abstand
   }
 
-  private titel(text: string) {
-    this.platz(20)
-    this.schrift(7, 136, true)
-    this.doc.text(text.toUpperCase(), RAND, this.y)
+  private titel(text: string, x = RAND) {
+    this.schrift(7.5, 100, true)
+    this.doc.text(text.toUpperCase(), x, this.y)
   }
 
   /** Zwei Adressen nebeneinander, darunter eine Linie */
   adressen(links: { titel: string; zeilen: string[] }, rechts: { titel: string; zeilen: string[] }) {
     const { doc } = this
-    for (const [a, x] of [[links, RAND], [rechts, W / 2 + 4]] as const) {
-      this.schrift(7, 136, true)
-      doc.text(a.titel.toUpperCase(), x, this.y)
+    for (const [a, x, breite] of [[links, RAND, 84], [rechts, W / 2 + 4, 78]] as const) {
+      this.titel(a.titel, x)
       this.schrift(9.5, DUNKEL)
+      this.passend(a.zeilen[0] ?? '', 9.5, breite)
       doc.text(a.zeilen[0] || '—', x, this.y + 5)
       this.schrift(8.5, 80)
       a.zeilen.slice(1).forEach((z, i) => { if (z) doc.text(z, x, this.y + 10 + i * 5) })
     }
-    this.y += 27
+    this.y += 21 + 5 * Math.max(0, links.zeilen.length - 3, rechts.zeilen.length - 3)
     doc.setDrawColor(216, 208, 196)
     doc.setLineWidth(0.4)
     doc.line(RAND, this.y, W - RAND, this.y)
@@ -79,97 +94,140 @@ export class Beleg {
 
   /** Liste aus Bezeichnung und Wert */
   werte(titel: string, zeilen: [string, string][]) {
+    this.platz(Math.min(45, 10 + zeilen.length * 7))
     this.titel(titel)
     autoTable(this.doc, {
-      startY: this.y + 6, head: [], body: zeilen,
-      theme: 'plain', margin: { left: RAND, right: RAND },
-      styles: { fontSize: 8.5, cellPadding: 1.8, textColor: DUNKEL },
+      startY: this.y + 2, head: [], body: zeilen,
+      theme: 'plain', margin: { left: RAND, top: 20, bottom: H - UNTEN }, tableWidth: 100,
+      styles: { fontSize: 8.5, cellPadding: { vertical: 1.2, horizontal: 0 }, textColor: DUNKEL },
       columnStyles: { 0: { cellWidth: 60, textColor: 80 }, 1: { cellWidth: 40, fontStyle: 'bold', halign: 'right' } },
     })
     this.nachTabelle(8)
     return this
   }
 
-  /** Tabelle mit Kopfzeile. Breite in mm, ohne Angabe nimmt die Spalte den Rest. */
+  /** Tabelle mit Kopfzeile. Breite in mm, ohne Angabe nimmt die Spalte den Rest. Ohne Zeilen entfällt sie. */
   tabelle(titel: string, spalten: { titel: string; breite?: number; rechts?: boolean; fett?: boolean }[], zeilen: string[][]) {
+    if (!zeilen.length) return this
+    this.platz(30)
     this.titel(titel)
     autoTable(this.doc, {
-      startY: this.y + 4, head: [spalten.map(s => s.titel)], body: zeilen,
-      theme: 'striped', margin: { left: RAND, right: RAND },
-      headStyles: { fillColor: DUNKEL, textColor: 153, fontSize: 7, fontStyle: 'bold' },
+      startY: this.y + 3, head: [spalten.map(s => s.titel)], body: zeilen,
+      theme: 'striped', margin: { left: RAND, right: RAND, top: 20, bottom: H - UNTEN },
+      headStyles: { fillColor: DUNKEL, textColor: 255, fontSize: 7.5, fontStyle: 'bold' },
       bodyStyles: { fontSize: 8.5, textColor: DUNKEL },
       columnStyles: Object.fromEntries(spalten.map((s, i) => [i, {
         cellWidth: s.breite ?? 'auto' as const,
         ...(s.rechts && { halign: 'right' as const }),
         ...(s.fett && { fontStyle: 'bold' as const }),
       }])),
+      // Zahlenspalten: Überschrift steht über den Zahlen
+      didParseCell: z => { if (z.section === 'head' && spalten[z.column.index]?.rechts) z.cell.styles.halign = 'right' },
     })
-    this.nachTabelle(8)
+    this.nachTabelle(6)
     return this
   }
 
   /** Freier Text, bricht von selbst um. Ohne Text entfällt der ganze Abschnitt. */
   text(titel: string, inhalt: string) {
     if (!inhalt.trim()) return this
+    this.platz(15)
     this.titel(titel)
-    this.y += 6
+    this.y += 5
     this.schrift(9, DUNKEL)
-    for (const zeile of this.doc.splitTextToSize(inhalt, W - 2 * RAND) as string[]) {
-      this.platz(5)
+    for (const zeile of this.doc.splitTextToSize(inhalt.trim(), W - 2 * RAND) as string[]) {
+      this.platz(0)
       this.schrift(9, DUNKEL)
       this.doc.text(zeile, RAND, this.y)
       this.y += 4.5
     }
-    this.y += 6
+    this.y += 5
     return this
   }
 
-  /** Summen rechts unten mit dunklem Gesamtbalken */
+  /** Summen rechts unten mit dunklem Gesamtbalken. Bleibt mit den Unterschriften auf einer Seite. */
   summen(zeilen: [string, string][], gesamt: [string, string]) {
     const { doc } = this
-    // Summenblock nicht über den Seitenrand laufen lassen
-    if (this.y > 260 - zeilen.length * 7) {
-      doc.addPage()
-      this.y = 20
-    }
+    this.platz(Math.max(80, 48 + zeilen.length * 6.4))
     autoTable(doc, {
       startY: this.y, head: [], body: zeilen,
       theme: 'plain', margin: { left: W / 2, right: RAND },
-      styles: { fontSize: 9, cellPadding: 1.8 },
-      columnStyles: { 0: { textColor: 100 }, 1: { halign: 'right', fontStyle: 'bold', textColor: DUNKEL } },
+      styles: { fontSize: 9, cellPadding: { vertical: 1.3, horizontal: 3 } },
+      columnStyles: { 0: { textColor: 80 }, 1: { halign: 'right', fontStyle: 'bold', textColor: DUNKEL } },
     })
     this.nachTabelle(2)
     doc.setFillColor(...DUNKEL)
-    doc.rect(W / 2, this.y, W / 2 - RAND, 10, 'F')
-    this.schrift(9, GELB, true)
-    doc.text(gesamt[0].toUpperCase(), W / 2 + 3, this.y + 6.5)
+    doc.rect(W / 2, this.y, W / 2 - RAND, 11, 'F')
+    this.schrift(10, GELB, true)
+    doc.text(gesamt[0].toUpperCase(), W / 2 + 3, this.y + 7)
     doc.setTextColor(255)
-    doc.text(gesamt[1], W - RAND - 1, this.y + 6.5, { align: 'right' })
-    this.y += 20
+    doc.text(gesamt[1], W - RAND - 3, this.y + 7, { align: 'right' })
+    this.y += 11
     return this
   }
 
-  /** Linien zum Unterschreiben, eine oder zwei nebeneinander */
-  unterschriften(...namen: [string] | [string, string]) {
-    this.platz(28)
-    this.y += 18
+  /** Zwei Linien zum Unterschreiben nebeneinander */
+  unterschriften(links: string, rechts: string) {
+    this.platz(25)
+    this.y += 21
     this.doc.setDrawColor(90)
-    this.doc.setLineWidth(0.2)
-    namen.forEach((name, i) => {
-      const x = i === 0 ? RAND : W / 2 + 4
-      this.doc.line(x, this.y, x + 79, this.y)
-      this.schrift(7.5, 80)
+    this.doc.setLineWidth(0.3)
+    this.schrift(8, 80)
+    for (const [x, name] of [[RAND, links], [W - RAND - 80, rechts]] as const) {
+      this.doc.line(x, this.y, x + 80, this.y)
       this.doc.text(name, x, this.y + 4)
-    })
+    }
     this.y += 12
     return this
   }
 
-  /** Fußzeile schreiben und fertiges PDF zurückgeben */
+  /** Fußzeilen schreiben und fertiges PDF zurückgeben */
   fertig(adresse: string): ArrayBuffer {
-    this.schrift(7, 180)
-    this.doc.text(`Erstellt mit flow-gen.ai${adresse}`, RAND, 290)
-    this.doc.text(heuteText(), W - RAND, 290, { align: 'right' })
-    return this.doc.output('arraybuffer')
+    const { doc } = this
+    const seiten = doc.getNumberOfPages()
+    this.schrift(7, 130)
+    for (let i = 1; i <= seiten; i++) {
+      doc.setPage(i)
+      doc.text(`Erstellt mit flow-gen.ai${adresse}`, RAND, 290)
+      doc.text(seiten > 1 ? `Seite ${i} von ${seiten}  ·  ${heuteText()}` : heuteText(), W - RAND, 290, { align: 'right' })
+    }
+    return doc.output('arraybuffer')
   }
+}
+
+const WIN1252 = /^[\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]$/u
+const ERSATZ: Record<string, string> = { ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', ı: 'i' }
+
+/**
+ * Die eingebaute PDF-Schrift kennt nur westeuropäische Zeichen (Windows-1252).
+ * Ein einziges anderes Zeichen macht sonst die ganze Zeile unleserlich.
+ */
+function druckbar(text: string) {
+  return text
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\t/g, ' ')
+    .replace(/[\u2126\u03A9]/g, 'Ohm')
+    .replace(/\u2300/g, 'Ø')
+    .replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≈/g, 'ca.')
+    .replace(/[łŁđĐı]/g, z => ERSATZ[z])
+    .replace(/[\u2212\u2010\u2011]/g, '-')
+    .replace(/[\u2000-\u200A\u202F]/g, ' ')
+    .replace(/[\p{Extended_Pictographic}\u200B-\u200D\uFE0F]/gu, z => (WIN1252.test(z) ? z : ''))
+    // Übrige Buchstaben ohne Akzent (ś wird s), Unbekanntes sichtbar als Fragezeichen
+    .replace(/[^\n]/gu, z => {
+      if (WIN1252.test(z)) return z
+      const grund = z.normalize('NFD').replace(/\p{M}/gu, '')
+      return WIN1252.test(grund) ? grund : '?'
+    })
+}
+
+/** Wendet druckbar auf alle Texte an, auch in Tabellenzeilen. */
+export function druckbareDaten<T>(wert: T): T {
+  if (typeof wert === 'string') return druckbar(wert) as T
+  if (Array.isArray(wert)) return wert.map(druckbareDaten) as T
+  if (wert && typeof wert === 'object') {
+    return Object.fromEntries(Object.entries(wert).map(([k, v]) => [k, druckbareDaten(v)])) as T
+  }
+  return wert
 }

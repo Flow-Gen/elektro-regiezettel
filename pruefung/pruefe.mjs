@@ -17,9 +17,9 @@ const umgebung = {
 }
 
 let fehler = 0
-const ok = (gut, text, mehr = '') => {
+const pruefer = zeilen => (gut, text, mehr = '') => {
   if (!gut) fehler++
-  console.log(`${gut ? '  ok  ' : 'FEHLER'} ${text}${gut || !mehr ? '' : `: ${mehr}`}`)
+  zeilen.push(`${gut ? '  ok  ' : 'FEHLER'} ${text}${gut || !mehr ? '' : `: ${mehr}`}`)
 }
 const hol = (pfad, opt) => fetch(U + pfad, { redirect: 'manual', ...opt })
 
@@ -40,8 +40,9 @@ const register = readFileSync(`${wurzel}werkzeuge/formulare.tsx`, 'utf8')
 const slugs = [...register.matchAll(/^ {2}'([a-z0-9-]+)': dynamic/gm)].map(m => m[1])
 const zentral = await (await hol('/handwerk/sitemap.xml')).text()
 
-for (const slug of slugs) {
-  console.log(`\n${slug}`)
+async function pruefeWerkzeug(slug) {
+  const zeilen = [`\n${slug}`]
+  const ok = pruefer(zeilen)
   const P = `/handwerk/${slug}`
   const kontext = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })
   // Schriften und andere fremde Dateien braucht die Prüfung nicht
@@ -115,9 +116,20 @@ for (const slug of slugs) {
   const live = /status: 'live'/.test(quelle)
   ok(zentral.includes(`<loc>https://flow-gen.ai${P}</loc>`) === live, live ? 'Steht in der zentralen Sitemap' : 'Entwurf, steht nicht in der zentralen Sitemap')
   await kontext.close(); await handy.close()
+  return zeilen
 }
 
-console.log('\nAlte Adressen des Regiezettels')
+// Drei Werkzeuge gleichzeitig. Ein Abbruch bei einem hält die anderen nicht auf.
+const offen = [...slugs]
+await Promise.all([1, 2, 3].map(async () => {
+  for (let slug; (slug = offen.shift());) {
+    const zeilen = await pruefeWerkzeug(slug).catch(e => { fehler++; return [`\n${slug}`, `FEHLER abgebrochen: ${e.message}`] })
+    console.log(zeilen.join('\n'))
+  }
+}))
+
+const alt = ['\nAlte Adressen des Regiezettels']
+const ok = pruefer(alt)
 for (const p of ['/', '/ratgeber', '/regiezettel-vorlage', '/regiezettel-vorlage.pdf', '/sitemap.xml']) {
   ok((await hol(p)).status === 200, p)
 }
@@ -130,6 +142,7 @@ for (const p of ['/api/webhook', '/handwerk/elektro-regiezettel/api/webhook']) {
   ok((await hol(p, { method: 'POST', body: ereignis, headers: { 'stripe-signature': signatur } })).status === 200, `Stripe-Webhook ${p}`)
 }
 
+console.log(alt.join('\n'))
 await browser.close()
 console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung')
 process.exit(fehler ? 1 : 0)

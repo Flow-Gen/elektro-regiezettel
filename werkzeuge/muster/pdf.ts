@@ -1,5 +1,5 @@
 import { Beleg } from '../../baukasten/pdf'
-import { fmtEur } from '../../baukasten/format'
+import { fmtEur, fmtZahl } from '../../baukasten/format'
 import { PFAD, rechne, type MusterDaten } from './definition'
 
 export function erstellePdf(d: MusterDaten): ArrayBuffer {
@@ -12,7 +12,7 @@ export function erstellePdf(d: MusterDaten): ArrayBuffer {
       { titel: 'Bezeichnung' },
       { titel: 'Menge', breite: 20, rechts: true },
       { titel: 'Preis', breite: 28, rechts: true },
-    ], d.posten.map(p => [p.text, String(p.menge), fmtEur(p.preis)]))
+    ], d.posten.map(p => [p.text, fmtZahl(p.menge), fmtEur(p.preis)]))
     .summen([['Netto', fmtEur(e.netto)], [`MwSt. ${d.mwst}%`, fmtEur(e.mwst)]], ['Gesamt', fmtEur(e.brutto)])
     .unterschriften('Datum, Unterschrift Betrieb', 'Datum, Unterschrift Kunde')
     .fertig(PFAD)

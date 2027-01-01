@@ -15,6 +15,8 @@ export interface Feld {
   platzhalter?: string
   /** Schrittweite bei Zahlen */
   schritt?: number
+  /** Kleiner Hinweis unter einem Haken */
+  hinweis?: string
   /** Möglichkeiten bei typ "auswahl" */
   optionen?: string[]
   /** Über die ganze Breite */

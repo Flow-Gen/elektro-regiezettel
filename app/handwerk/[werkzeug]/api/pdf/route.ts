@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pruefeKauf } from '../../../../../baukasten/stripe'
+import { druckbareDaten } from '../../../../../baukasten/pdf'
 import { bereinige } from '../../../../../baukasten/daten'
 import { findeWerkzeug } from '../../../../../werkzeuge'
 
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ wer
 
   // Die Nummer kommt aus dem Kauf: eine Zahlung gilt für einen Beleg
   const nummer = kauf.auftragNr || daten[w.nummer.feld]
-  return new NextResponse(w.pdf({ ...daten, [w.nummer.feld]: nummer }), {
+  return new NextResponse(w.pdf(druckbareDaten({ ...daten, [w.nummer.feld]: nummer })), {
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${w.dateiname}_${nummer.replace(/[^\w-]/g, '_')}.pdf"`,

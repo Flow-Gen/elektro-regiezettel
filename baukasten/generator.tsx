@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
-import { GUELTIG_STUNDEN, pfad, preis } from './format'
+import { GUELTIG_STUNDEN, LANGTEXT_MAX, pfad, preis } from './format'
 import { bereinige } from './daten'
 import type { Definition, Feld, ListenAbschnitt, Zeile } from './typen'
 
@@ -42,7 +42,7 @@ const S = {
   resultValue: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1rem', fontWeight: 600, color: '#CCC', letterSpacing: '0.02em' },
   resultTotal: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '1rem 0 0', marginTop: '0.5rem' },
   resultTotalLabel: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.9rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, color: '#F5C518' },
-  resultTotalValue: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '2rem', fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em' },
+  resultTotalValue: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '2rem', whiteSpace: 'nowrap' as const, fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em' },
   btnPrimary: { display: 'block', width: '100%', background: '#F5C518', border: 'none', padding: '1rem', fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: '#1A1A1A', cursor: 'pointer', marginTop: '1.5rem' },
   btnSecondary: { display: 'block', width: '100%', background: 'none', border: '1px solid #333', padding: '0.75rem', fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: '#666', cursor: 'pointer', marginTop: '0.5rem' },
   priceNote: { textAlign: 'center' as const, fontSize: '0.72rem', color: '#555', marginTop: '0.75rem', lineHeight: 1.5 },
@@ -340,11 +340,11 @@ function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: u
   const text = { id, value: wert, placeholder: f.platzhalter, onChange: (e: { target: { value: string } }) => setze(e.target.value) }
   const art = f.typ ?? 'text'
   return (
-    <div className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' ? ' tool-breit' : ''}`}>
-      <label htmlFor={id}>{f.label}</label>
+    <div className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
+      <label htmlFor={id}>{f.label}{f.hinweis && <small>{f.hinweis}</small>}</label>
       {art === 'text' && <input {...text} />}
       {art === 'datum' && <input type="date" {...text} />}
-      {art === 'langtext' && <textarea rows={4} maxLength={3000} {...text} />}
+      {art === 'langtext' && <textarea rows={4} maxLength={LANGTEXT_MAX} {...text} />}
       {art === 'auswahl' && <select {...text}>{f.optionen?.map(o => <option key={o}>{o}</option>)}</select>}
       {art === 'haken' && <input id={id} type="checkbox" checked={wert} onChange={e => setze(e.target.checked)} />}
       {art === 'zahl' && (

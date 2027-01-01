@@ -1,136 +1,60 @@
-# ⚡ Elektro-Regiezettel Generator
-**flow-gen.ai/handwerk/elektro-regiezettel**
+# Werkzeuge für Handwerker (flow-gen.ai/handwerk)
 
-Vollständiges Next.js Micro-Tool — Regiezettel für Elektriker kalkulieren & als PDF exportieren.
+Ein Baukasten für kleine Bezahl-Werkzeuge: Formular ausfüllen, Ergebnis kostenlos sehen, PDF kaufen.
+Alle Werkzeuge laufen in dieser einen Next.js-App. Ein neues Werkzeug braucht **nur neuen Inhalt**:
+kein neues Vercel-Projekt, keine neuen Stripe-Schlüssel, keine Änderung an der Homepage.
 
----
+| Ordner | Inhalt |
+|---|---|
+| `werkzeuge/<name>/` | Alles, was ein Werkzeug ausmacht: Felder, Texte, Preis, Berechnung, PDF, Ratgeber |
+| `werkzeuge/muster/` | Kopiervorlage, zeigt jede Feldart einmal. Bleibt immer Entwurf. |
+| `baukasten/` | Gemeinsame Teile: Formular, Handy-Ansicht, Bezahlung, PDF-Bausteine, Sitemap |
+| `app/` | Adressen. Muss für neue Werkzeuge nicht angefasst werden. |
+| `pruefung/` | Automatische Prüfung aller Werkzeuge |
 
-## 🚀 In 10 Minuten live auf Vercel
+## Neues Werkzeug
 
-### Schritt 1 — Preis
+1. `cp -r werkzeuge/muster werkzeuge/<name>`. Der Name wird die Adresse: `flow-gen.ai/handwerk/<name>`.
+2. `definition.ts` ausfüllen: `slug`, `preisCent`, Texte, Felder, Berechnung. Was es gibt, steht in `baukasten/typen.ts`.
+3. `pdf.ts` aus den Bausteinen von `baukasten/pdf.ts` zusammensetzen.
+4. `ratgeber.tsx` schreiben, mit Quelle für jede Aussage zu Recht, Normen oder Steuern. Ohne Ratgeber die Zeile in `index.ts` weglassen.
+5. In `werkzeuge/index.ts` und `werkzeuge/formulare.tsx` je eine Zeile eintragen.
+6. `npm run pruefe`
 
-Ein Stripe-Produkt ist nicht nötig. Der Preis steht in `lib/regiezettel.ts` (`PREIS_CENT`, `PREIS_TEXT`)
-und gilt für Anzeige und Abbuchung zugleich.
+Übersicht, Bezahlung, Sitemap, Links zwischen den Werkzeugen und Handy-Ansicht entstehen von selbst.
 
-### Schritt 2 — Stripe Webhook einrichten (2 Min.)
+## Entwurf und live
 
-https://dashboard.stripe.com/webhooks/create
+`status: 'entwurf'` heißt: nur in der Vercel-Vorschau sichtbar, auf flow-gen.ai gibt es die Seite nicht (404), kaufen geht auch nicht.
+Erst wenn Helli das Werkzeug freigegeben hat, auf `status: 'live'` stellen. Was fachlich heikel ist, prüft vorher eine Fachkraft.
+Nach dem Start den `slug` nicht mehr ändern, daran hängen Google-Adressen und Käufe.
 
-```
-Endpoint URL:  https://DEINE-URL.vercel.app/api/webhook
-Events:        checkout.session.completed
-               charge.refunded
-```
+## Prüfung
 
-→ Kopiere den **Webhook Secret** (beginnt mit `whsec_...`)
+`npm run pruefe` baut die App und spielt für jedes Werkzeug im Browser durch: laden, ausfüllen, bezahlen, PDF holen,
+Ratgeber und Links, Handy-Breite, Sitemap. Außerdem, dass unbezahlte, erstattete, abgelaufene und fremde Käufe kein PDF bekommen.
+Stripe wird dabei ersetzt, es entsteht nie eine echte Zahlung. Braucht Playwright.
+Mit `BILDER=<Ordner>` werden Bildschirmfotos und PDFs abgelegt.
 
-### Schritt 3 — Auf Vercel deployen (3 Min.)
+## Bezahlung
 
-```bash
-# Projekt auf GitHub pushen
-git init && git add . && git commit -m "Initial commit"
-git remote add origin https://github.com/DEIN-USER/elektro-regiezettel
-git push -u origin main
+Eine Zahlung gilt für einen Beleg: Die Nummer kommt aus dem Kauf, alle anderen Angaben lassen sich 48 Stunden lang korrigieren.
 
-# Dann auf vercel.com: "Add New Project" → GitHub-Repo wählen
-```
+1. Kaufen: Die Eingaben werden im Browser gemerkt, es geht zu Stripe.
+2. Zurück mit `?session_id=...`: `/api/kauf` fragt Stripe, ob bezahlt, nicht erstattet und jünger als 48 Stunden.
+3. PDF-Knopf: `/api/pdf` prüft noch einmal und erzeugt das PDF auf dem Server.
 
-### Schritt 4 — Environment Variables in Vercel (2 Min.)
+Zu welchem Werkzeug ein Kauf gehört, steht bei Stripe in `metadata.niche_id`.
+In Vercel sind `STRIPE_SECRET_KEY` und `STRIPE_WEBHOOK_SECRET` hinterlegt. Der Webhook (`/api/webhook`) schreibt nur ein Protokoll.
 
-Im Vercel Dashboard unter Settings → Environment Variables:
+## Adressen und Sitemap
 
-```
-STRIPE_SECRET_KEY              sk_live_XXXX
-STRIPE_WEBHOOK_SECRET          whsec_XXXX
-```
+Die Homepage (Repo `flow-gen-homepage`, `vercel.json`) leitet `/handwerk/...` und `/sitemap.xml` hierher.
+`https://flow-gen.ai/sitemap.xml` enthält die Homepage und alle Werkzeuge mit `status: 'live'`, samt Ratgebern.
+Neue Seiten der Homepage werden in `baukasten/sitemap.ts` eingetragen.
 
-### Schritt 5 — Adresse
+Der Regiezettel lag früher allein hier, ohne Pfad davor. Diese alten Adressen hält `next.config.js` am Leben.
 
-Das Tool läuft unter `elektro-regiezettel.vercel.app` und unter `flow-gen.ai/handwerk/elektro-regiezettel`.
-Die Homepage leitet dorthin weiter und schneidet den Pfad ab (`vercel.json` der Homepage).
-Der Pfad steht in `next.config.js` und `lib/regiezettel.ts` und muss in beiden gleich sein.
+## Lokal starten
 
----
-
-## 📁 Projektstruktur
-
-```
-app/
-├── layout.tsx                  # SEO-Metadaten, Schema.org, Fonts
-├── page.tsx                    # Das Tool + Kalkulator + Paywall
-└── api/
-    ├── create-checkout/        # Stripe Checkout Session erstellen
-    ├── kauf/                   # Prüft bei Stripe, ob ein Kauf gültig ist
-    ├── pdf/                    # Prüft den Kauf und erzeugt das PDF
-    └── webhook/                # Stripe Webhook (nur Protokoll)
-lib/
-├── regiezettel.ts              # Preis, Gültigkeit, Berechnung, Eingabeprüfung
-├── pdf.ts                      # PDF-Layout (läuft nur auf dem Server)
-└── stripe.ts                   # Stripe-Zugang und Kaufprüfung
-```
-
----
-
-## 💳 Payment Flow
-
-```
-User füllt Formular aus
-        ↓
-"Kostenlose Vorschau" → Brutto angezeigt → 2s → Paywall erscheint
-        ↓
-"Jetzt kaufen" → Eingaben werden im Browser gemerkt → Stripe Checkout
-        ↓
-Zahlung erfolgreich → zurück zum Tool mit ?session_id=...
-        ↓
-/api/kauf fragt Stripe: bezahlt, nicht erstattet, jünger als 48 Stunden?
-        ↓
-PDF-Button → /api/pdf prüft noch einmal und erzeugt das PDF auf dem Server
-```
-
-Eine Zahlung gilt für einen Regiezettel: Die Nummer kommt aus dem Kauf, alle anderen
-Angaben lassen sich 48 Stunden lang korrigieren.
-
----
-
-## 🔧 Lokale Entwicklung
-
-```bash
-npm install
-# .env.local anlegen mit STRIPE_SECRET_KEY (sk_test_...) und STRIPE_WEBHOOK_SECRET
-npm run dev
-# → http://localhost:3000
-```
-
-Für lokale Webhook-Tests:
-```bash
-npm install -g stripe
-stripe listen --forward-to localhost:3000/api/webhook
-```
-
----
-
-## 📊 Flywheel-Metriken
-
-- **Ziel-MRR Monat 1:** 50–150 € (13–39 Verkäufe)
-- **API-Kosten:** ~0 € (PDF entsteht ohne KI)
-- **Flywheel-Ratio:** Theoretisch ∞ (keine laufenden API-Kosten)
-- **Break-Even:** 1 Verkauf = ROI positiv
-
----
-
-## 🗺️ pSEO-Erweiterung (nächster Schritt)
-
-URL-Struktur für 200 weitere Pages:
-```
-/handwerk/elektro-regiezettel/berlin
-/handwerk/elektro-regiezettel/münchen
-/handwerk/elektro-regiezettel/hamburg
-/handwerk/elektro-regiezettel/kleinbetrieb
-/handwerk/elektro-regiezettel/excel-alternative
-/handwerk/elektro-regiezettel/kostenlos
-```
-→ Jede Page lädt dasselbe Tool, andere Meta-Title/Description
-
----
-
-Gebaut mit: Next.js · Stripe · jsPDF · flow-gen.ai
+`npm install`, dann `npm run dev` und http://localhost:3000/handwerk/muster öffnen. Zum Bezahlen `.env.local` mit `STRIPE_SECRET_KEY` (sk_test_...).
