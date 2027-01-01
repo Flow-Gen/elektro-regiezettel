@@ -1,23 +1,16 @@
 # ⚡ Elektro-Regiezettel Generator
 **flow-gen.ai/handwerk/elektro-regiezettel**
 
-Vollständiges Next.js 14 Micro-Tool — Regiezettel für Elektriker kalkulieren & als PDF exportieren.
+Vollständiges Next.js Micro-Tool — Regiezettel für Elektriker kalkulieren & als PDF exportieren.
 
 ---
 
 ## 🚀 In 10 Minuten live auf Vercel
 
-### Schritt 1 — Stripe-Produkt anlegen (2 Min.)
+### Schritt 1 — Preis
 
-Gehe zu https://dashboard.stripe.com/products/create
-
-```
-Name:        Elektro Regiezettel PDF
-Preis:       7,00 EUR
-Preismodell: Einmalig
-```
-
-→ Kopiere die **Price ID** (beginnt mit `price_...`)
+Ein Stripe-Produkt ist nicht nötig. Der Preis steht in `lib/regiezettel.ts` (`PREIS_CENT`, `PREIS_TEXT`)
+und gilt für Anzeige und Abbuchung zugleich.
 
 ### Schritt 2 — Stripe Webhook einrichten (2 Min.)
 
@@ -49,19 +42,13 @@ Im Vercel Dashboard unter Settings → Environment Variables:
 ```
 STRIPE_SECRET_KEY              sk_live_XXXX
 STRIPE_WEBHOOK_SECRET          whsec_XXXX
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY  pk_live_XXXX
-NEXT_PUBLIC_STRIPE_PRICE_ID    price_XXXX
-NEXT_PUBLIC_BASE_URL           https://flow-gen.ai
 ```
 
-### Schritt 5 — Custom Domain (1 Min.)
+### Schritt 5 — Adresse
 
-Vercel Dashboard → Settings → Domains:
-```
-flow-gen.ai/handwerk/elektro-regiezettel
-```
-
-→ **Done. Tool ist live.**
+Das Tool läuft unter `elektro-regiezettel.vercel.app` und unter `flow-gen.ai/handwerk/elektro-regiezettel`.
+Die Homepage leitet dorthin weiter und schneidet den Pfad ab (`vercel.json` der Homepage).
+Der Pfad steht in `next.config.js` und `lib/regiezettel.ts` und muss in beiden gleich sein.
 
 ---
 
@@ -69,15 +56,17 @@ flow-gen.ai/handwerk/elektro-regiezettel
 
 ```
 app/
-├── layout.tsx              # SEO-Metadaten, Schema.org, Fonts
-├── page.tsx                # Das Tool + Kalkulator + Paywall
-├── success/
-│   └── page.tsx            # Danke-Seite nach Zahlung
+├── layout.tsx                  # SEO-Metadaten, Schema.org, Fonts
+├── page.tsx                    # Das Tool + Kalkulator + Paywall
 └── api/
-    ├── create-checkout/
-    │   └── route.ts        # Stripe Checkout Session erstellen
-    └── webhook/
-        └── route.ts        # Stripe Webhook (Zahlung bestätigt)
+    ├── create-checkout/        # Stripe Checkout Session erstellen
+    ├── kauf/                   # Prüft bei Stripe, ob ein Kauf gültig ist
+    ├── pdf/                    # Prüft den Kauf und erzeugt das PDF
+    └── webhook/                # Stripe Webhook (nur Protokoll)
+lib/
+├── regiezettel.ts              # Preis, Gültigkeit, Berechnung, Eingabeprüfung
+├── pdf.ts                      # PDF-Layout (läuft nur auf dem Server)
+└── stripe.ts                   # Stripe-Zugang und Kaufprüfung
 ```
 
 ---
@@ -89,14 +78,17 @@ User füllt Formular aus
         ↓
 "Kostenlose Vorschau" → Brutto angezeigt → 2s → Paywall erscheint
         ↓
-"Jetzt kaufen" → POST /api/create-checkout → Stripe Checkout
+"Jetzt kaufen" → Eingaben werden im Browser gemerkt → Stripe Checkout
         ↓
-Zahlung erfolgreich → /success?session_id=...
+Zahlung erfolgreich → zurück zum Tool mit ?session_id=...
         ↓
-Stripe sendet Webhook → /api/webhook → checkout.session.completed
+/api/kauf fragt Stripe: bezahlt, nicht erstattet, jünger als 48 Stunden?
         ↓
-User klickt "Zurück" → PDF-Button ist freigeschaltet → jsPDF generiert lokal
+PDF-Button → /api/pdf prüft noch einmal und erzeugt das PDF auf dem Server
 ```
+
+Eine Zahlung gilt für einen Regiezettel: Die Nummer kommt aus dem Kauf, alle anderen
+Angaben lassen sich 48 Stunden lang korrigieren.
 
 ---
 
@@ -104,8 +96,7 @@ User klickt "Zurück" → PDF-Button ist freigeschaltet → jsPDF generiert loka
 
 ```bash
 npm install
-cp .env.local.example .env.local
-# Stripe Test-Keys eintragen (sk_test_... / pk_test_...)
+# .env.local anlegen mit STRIPE_SECRET_KEY (sk_test_...) und STRIPE_WEBHOOK_SECRET
 npm run dev
 # → http://localhost:3000
 ```
@@ -120,8 +111,8 @@ stripe listen --forward-to localhost:3000/api/webhook
 
 ## 📊 Flywheel-Metriken
 
-- **Ziel-MRR Monat 1:** 50–150 € (7–21 Verkäufe)
-- **API-Kosten:** ~0 € (PDF wird client-seitig generiert, keine KI nötig)
+- **Ziel-MRR Monat 1:** 50–150 € (13–39 Verkäufe)
+- **API-Kosten:** ~0 € (PDF entsteht ohne KI)
 - **Flywheel-Ratio:** Theoretisch ∞ (keine laufenden API-Kosten)
 - **Break-Even:** 1 Verkauf = ROI positiv
 
@@ -142,4 +133,4 @@ URL-Struktur für 200 weitere Pages:
 
 ---
 
-Gebaut mit: Next.js 14 · Stripe · jsPDF · flow-gen.ai
+Gebaut mit: Next.js · Stripe · jsPDF · flow-gen.ai

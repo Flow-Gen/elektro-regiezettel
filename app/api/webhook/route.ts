@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import Stripe from 'stripe'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-06-20',
-})
+import type Stripe from 'stripe'
+import { getStripe } from '../../../lib/stripe'
 
 // Webhook-Signatur verifizieren (wichtig für Produktion!)
 export async function POST(req: NextRequest) {
@@ -13,7 +10,7 @@ export async function POST(req: NextRequest) {
   let event: Stripe.Event
 
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       body,
       sig,
       process.env.STRIPE_WEBHOOK_SECRET!
@@ -37,9 +34,8 @@ export async function POST(req: NextRequest) {
       
       const niche      = session.metadata?.niche_id
       const auftragNr  = session.metadata?.auftragNr
-      const customerEmail = session.customer_details?.email
 
-      console.log(`[PAYMENT] ✓ Zahlung für ${niche} | Auftrag ${auftragNr} | ${customerEmail}`)
+      console.log(`[PAYMENT] ✓ Zahlung für ${niche} | Auftrag ${auftragNr}`)
       console.log(`[PAYMENT] Betrag: ${(session.amount_total ?? 0) / 100} €`)
       
       // Optional: Bestätigungs-Mail senden (Resend)
