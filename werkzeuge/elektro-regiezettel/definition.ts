@@ -56,6 +56,10 @@ export interface RegieDaten {
   unterschriftName: string
   unterschriftKunde: string
   unterschriftMonteur: string
+  unterschriftMonteurName: string
+  /** Tag der Unterschrift, wird beim Unterschreiben gesetzt */
+  unterschriftKundeAm: string
+  unterschriftMonteurAm: string
 }
 
 /** Arbeitsstunden einer Person. Ende vor Beginn heißt: über Mitternacht. */
@@ -172,12 +176,13 @@ export const definition: Definition<RegieDaten> = {
     preiseZeigen: false,
     stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, aufschlagAusblenden: false, mwst: 19,
     unterschriftName: '', unterschriftKunde: '', unterschriftMonteur: '',
+    unterschriftMonteurName: '', unterschriftKundeAm: '', unterschriftMonteurAm: '',
   },
   // Betrieb und Sätze behalten, nur Auftrag und Kunde leeren
   beiNeu: {
     kundeName: '', kundeStrasse: '', kundePlzOrt: '', baustelle: '', beauftragtVon: '', beauftragtAm: '', taetigkeit: '',
     zeiten: [leereZeit], fahrtzeit: 0, fahrtkmEinfach: 0, positionen: [], geraete: [],
-    unterschriftName: '', unterschriftKunde: '', unterschriftMonteur: '',
+    unterschriftName: '', unterschriftKunde: '', unterschriftMonteur: '', unterschriftKundeAm: '', unterschriftMonteurAm: '',
   },
   abschnitte: [
     {
@@ -256,11 +261,23 @@ export const definition: Definition<RegieDaten> = {
     {
       titel: 'Unterschrift', spalten: 1, felder: [
         { feld: 'unterschriftName', label: 'Name des Unterschreibenden', platzhalter: 'Frau Beispiel' },
-        { feld: 'unterschriftKunde', label: 'Unterschrift Auftraggeber', typ: 'unterschrift' },
-        { feld: 'unterschriftMonteur', label: 'Unterschrift Monteur', typ: 'unterschrift' },
+        { feld: 'unterschriftKunde', label: 'Unterschrift Auftraggeber', typ: 'unterschrift', datumFeld: 'unterschriftKundeAm' },
+        { feld: 'unterschriftMonteurName', label: 'Name Monteur', platzhalter: 'Leer: erste Person bei den Arbeitszeiten' },
+        { feld: 'unterschriftMonteur', label: 'Unterschrift Monteur', typ: 'unterschrift', datumFeld: 'unterschriftMonteurAm' },
       ],
     },
   ],
+  fehlt: d => {
+    const luecken: [boolean, string, string][] = [
+      [!d.firmaName.trim(), 'firmaName', 'Firmenname'],
+      [!d.kundeName.trim(), 'kundeName', 'Auftraggeber'],
+      [!d.baustelle.trim() && !d.kundeStrasse.trim(), 'baustelle', 'Baustelle'],
+      [!d.taetigkeit.trim(), 'taetigkeit', 'Ausgeführte Arbeiten'],
+      [!zeitZeilen(d).length || zeitZeilen(d).some(z => !z.name.trim() || !z.beginn || !z.ende), 'zeiten', 'Arbeitszeiten mit Name, Beginn und Ende'],
+      [!d.unterschriftName.trim(), 'unterschriftName', 'Name des Unterschreibenden'],
+    ]
+    return luecken.filter(l => l[0]).map(([, ziel, text]) => ({ ziel, text }))
+  },
   kalkulation: d => {
     if (!d.preiseZeigen) {
       return {

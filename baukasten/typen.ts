@@ -17,6 +17,8 @@ export interface Feld {
   schritt?: number
   /** Kleiner Hinweis unter einem Haken */
   hinweis?: string
+  /** Bei typ "unterschrift": in dieses Feld kommt beim Unterschreiben das Datum */
+  datumFeld?: string
   /** Möglichkeiten bei typ "auswahl" */
   optionen?: string[]
   /** Über die ganze Breite */
@@ -103,6 +105,8 @@ export interface Definition<D extends object = any> extends Grunddaten {
   nummer: { feld: keyof D & string; praefix: string }
   /** Ist dieses Unterschriftsfeld ausgefüllt, sind alle Abschnitte mit gesperrt: true zu. */
   sperre?: keyof D & string
+  /** Wichtige Angaben, die noch fehlen. Wird vor dem Kauf und vor der Unterschrift (sperre) angezeigt. */
+  fehlt?: (daten: D) => { ziel: string; text: string }[]
   /** Dieses Feld startet mit dem heutigen Datum. */
   datumHeute?: keyof D & string
   /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */

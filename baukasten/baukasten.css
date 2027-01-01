@@ -113,7 +113,7 @@
 .unterschrift > span { display: block; font-size: 0.85rem; font-weight: 600; color: #55504A; }
 .unterschrift img, .unterschrift canvas { display: block; box-sizing: border-box; width: 100%; background: #FFF; }
 .unterschrift img { max-width: 360px; border: 1px solid #D8D0C4; }
-.unterschrift canvas { max-width: 600px; aspect-ratio: 3 / 1; border: 2px dashed #1A1A1A; touch-action: none; }
+.unterschrift canvas { max-width: 480px; aspect-ratio: 3 / 2; border: 2px dashed #1A1A1A; touch-action: none; }
 .unterschrift-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .unterschrift button { min-height: 44px; padding: 0.5rem 0.9rem; border: 1px solid #1A1A1A; background: #FFF; color: #1A1A1A; font: 600 0.95rem 'Barlow', sans-serif; cursor: pointer; }
 .unterschrift button.unterschrift-haupt { background: #F5C518; border-color: #F5C518; font-weight: 800; }
@@ -123,3 +123,9 @@
 .tool-sperre:disabled input, .tool-sperre:disabled textarea, .tool-zeile input:disabled { color: #6B6357; background: #EDE8E0; }
 .tool-zeile button:disabled { visibility: hidden; }
 @media (max-width: 760px) { .tool-zeile label.zeit { flex-basis: 84px; } }
+
+/* Hinweis auf fehlende Angaben, jede Zeile springt zum Feld */
+.tool-fehlt { background: #FBF3D0; border: 1px solid #F5C518; color: #1A1A1A; padding: 0.75rem; margin: 0.75rem 0; font: 0.9rem/1.5 'Barlow', sans-serif; text-align: left; }
+.tool-fehlt strong { display: block; }
+.tool-fehlt ul { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.tool-fehlt a { display: flex; align-items: center; min-height: 40px; color: #1A1A1A; font-weight: 600; }

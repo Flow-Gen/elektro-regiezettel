@@ -192,7 +192,18 @@ async function vorDemKauf(seite, ok) {
   ok(await seite.getByText('8 h', { exact: true }).isVisible() && !await seite.getByLabel('Stundenlohn (€/h)').count(), 'Stunden werden gerechnet, Preise sind aus')
   await seite.getByRole('button', { name: 'Material hinzufügen' }).click()
   await seite.getByPlaceholder('NYM-J 3x1,5').fill('Beispielleitung')
+  const name = seite.getByLabel('Name / Firma')
+  const vorher = await name.inputValue()
+  await name.fill('')
   await seite.getByRole('button', { name: 'Unterschreiben' }).first().click()
+  const warnung = seite.locator('.unterschrift .tool-fehlt')
+  ok(await warnung.isVisible() && !await seite.locator('canvas').count(), 'Fehlende Angaben werden vor der Unterschrift gemeldet')
+  await warnung.getByRole('link', { name: /^Auftraggeber/ }).click()
+  ok(await name.evaluate(x => x === document.activeElement), 'Sprung zum fehlenden Feld')
+  await name.fill(vorher)
+  await seite.getByRole('button', { name: 'Unterschreiben' }).first().click()
+  await seite.getByRole('button', { name: 'Übernehmen' }).click()
+  ok(await seite.locator('canvas').isVisible(), 'Leeres Feld zählt nicht als Unterschrift')
   const flaeche = seite.locator('canvas')
   await flaeche.scrollIntoViewIfNeeded()
   const r = await flaeche.boundingBox()
@@ -207,7 +218,7 @@ async function vorDemKauf(seite, ok) {
 }
 
 async function nachDemKauf(seite, ok, ohne, laden) {
-  ok(ohne.includes('A. Beispiel') && ohne.includes('Beispielleitung') && !/Gesamtbetrag|GESAMTBETRAG|EP netto/.test(ohne) && ohne.includes('/Subtype /Image'), 'PDF ohne Preise, mit Zeiten, Material und Unterschrift')
+  ok(/\d{4}  .  /.test(ohne) && !ohne.includes("0 km") && ohne.includes('A. Beispiel') && ohne.includes('Beispielleitung') && !/Gesamtbetrag|GESAMTBETRAG|EP netto/.test(ohne) && ohne.includes('/Subtype /Image'), 'PDF ohne Preise, mit Zeiten, Material und Unterschrift')
   await seite.getByLabel('Preise mit auf den Zettel').check()
   await seite.locator('.tool-zeile input[type=number]').last().fill('2.5')
   const [d] = await Promise.all([seite.waitForEvent('download'), laden.click()])

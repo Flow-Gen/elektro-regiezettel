@@ -18,13 +18,6 @@ export class Beleg {
 
   constructor(k: { firma: string; anschrift: string[]; titel: string; nummer?: string; datum: string; logo?: string }) {
     const { doc } = this
-    const hintergrund = () => {
-      doc.setFillColor(245, 240, 232)
-      doc.rect(0, 0, W, H, 'F')
-    }
-    hintergrund()
-    doc.internal.events.subscribe('addPage', hintergrund)
-
     doc.setFillColor(...DUNKEL)
     doc.rect(0, 0, W, 28, 'F')
     doc.setFillColor(...GELB)
@@ -186,9 +179,14 @@ export class Beleg {
     this.schrift(8, 80)
     for (const [x, name] of [[RAND, links], [W - RAND - 80, rechts]] as const) {
       const bild = bilder[x === RAND ? 0 : 1]
-      if (bild) this.doc.addImage(bild, x, this.y - 19, 54, 18)
+      if (bild) {
+        // Seitenverhältnis behalten, höchstens 70 x 18 mm, unten auf der Linie
+        const { width, height } = this.doc.getImageProperties(bild)
+        const f = Math.min(70 / width, 18 / height)
+        this.doc.addImage(bild, x, this.y - 1 - height * f, width * f, height * f)
+      }
       this.doc.line(x, this.y, x + 80, this.y)
-      this.doc.text(name, x, this.y + 4)
+      this.doc.text(name, x, this.y + 4, { maxWidth: 80 })
     }
     this.y += 12
     return this

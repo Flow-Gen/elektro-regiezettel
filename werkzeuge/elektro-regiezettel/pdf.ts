@@ -43,8 +43,8 @@ export function erstellePdf(d: RegieDaten, vorschau?: boolean): ArrayBuffer {
 
   if (d.fahrtzeit || d.fahrtkmEinfach) {
     b.werte('Fahrt', [
-      ['Fahrtzeit gesamt', `${fmtZahl(d.fahrtzeit)} Min.`],
-      ['Fahrtstrecke (einfach)', `${fmtZahl(d.fahrtkmEinfach)} km`],
+      ...(d.fahrtzeit ? [['Fahrtzeit gesamt', `${fmtZahl(d.fahrtzeit)} Min.`] as [string, string]] : []),
+      ...(d.fahrtkmEinfach ? [['Fahrtstrecke (einfach)', `${fmtZahl(d.fahrtkmEinfach)} km`] as [string, string]] : []),
     ])
   }
 
@@ -72,9 +72,16 @@ export function erstellePdf(d: RegieDaten, vorschau?: boolean): ArrayBuffer {
     if (d.unterschriftKunde) b.text('Zur Unterschrift', 'Die Unterschrift bestätigt die Arbeiten, Zeiten, Material und Geräte, nicht die Preise.')
   }
 
-  const name = d.unterschriftName.trim()
+  // Unter der Linie: Datum und Name in Druckschrift. Was fehlt, steht als Aufforderung zum Ausfüllen da.
+  const zeile = (am: string, name: string, rolle: string, signiert: string) =>
+    signiert
+      ? [am && datum(am), name, rolle].filter(Boolean).join('  ·  ')
+      : `Datum, ${name ? '' : 'Name und '}Unterschrift ${rolle}${name ? `: ${name}` : ''}`
+  const monteur = d.unterschriftMonteurName.trim() || zeiten[0]?.name.trim() || ''
   return b
-    .unterschriften('Datum, Unterschrift Monteur', name ? `Auftraggeber: ${name}` : 'Datum, Name und Unterschrift Auftraggeber',
+    .unterschriften(
+      zeile(d.unterschriftMonteurAm, monteur, 'Monteur', d.unterschriftMonteur),
+      zeile(d.unterschriftKundeAm, d.unterschriftName.trim(), 'Auftraggeber', d.unterschriftKunde),
       [d.unterschriftMonteur || undefined, d.unterschriftKunde || undefined])
     .fertig(PFAD, undefined, vorschau)
 }

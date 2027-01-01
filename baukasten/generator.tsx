@@ -5,6 +5,7 @@ import { GUELTIG_STUNDEN, LANGTEXT_MAX, pfad, preis } from './format'
 import { bereinige } from './daten'
 import { Vorschau } from './vorschau'
 import { Unterschrift } from './unterschrift'
+import { Fehlt, type Luecke } from './fehlt'
 import type { Definition, Feld, ListenAbschnitt, Zeile } from './typen'
 
 type Daten = Record<string, any>
@@ -205,6 +206,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
 
   const ergebnis = def.kalkulation?.(data)
   const gesperrt = !!(def.sperre && data[def.sperre])
+  const luecken = def.fehlt?.(data) ?? []
 
   return (
     <div style={S.page}>
@@ -224,6 +226,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
             <div style={S.modalAccent} />
             <div style={S.modalTitle}><Zeilen texte={def.kauf.titel} /></div>
             <div style={S.modalSub}>{def.kauf.text}</div>
+            {luecken.length > 0 && <p style={{ ...S.modalSub, color: '#F5C518' }}>Noch nicht ausgefüllt: {luecken.map(l => l.text).join(', ')}.</p>}
             <ul style={S.checkList}>
               {def.kauf.punkte.map((item, i) => (
                 <li key={i} style={S.checkItem}>
@@ -280,7 +283,13 @@ export function Generator({ def, children }: { def: Definition; children?: React
                     : (
                       <fieldset className="tool-sperre" disabled={zu}>
                         <div className={`tool-felder tool-felder-${a.spalten}`}>
-                          {a.felder.map(f => <Eingabe key={f.feld} feld={f} wert={data[f.feld]} setze={v => set(f.feld, v)} />)}
+                          {a.felder.map(f => (
+                            <Eingabe key={f.feld} feld={f} wert={data[f.feld]} fehlt={f.feld === def.sperre ? luecken : undefined}
+                              setze={v => {
+                                set(f.feld, v)
+                                if (f.datumFeld) set(f.datumFeld, v ? heute() : '')
+                              }} />
+                          ))}
                         </div>
                       </fieldset>
                     )}
@@ -307,6 +316,8 @@ export function Generator({ def, children }: { def: Definition; children?: React
                   </div>
                 </>
               )}
+
+              <Fehlt luecken={luecken} titel="Noch nicht ausgefüllt:" />
 
               {paid ? (
                 <>
@@ -350,15 +361,15 @@ function Zeilen({ texte }: { texte: string[] }) {
 }
 
 /** Ein Formularfeld. Aussehen und Handy-Ansicht stehen in baukasten.css. */
-function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: unknown) => void }) {
+function Eingabe({ feld: f, wert, setze, fehlt }: { feld: Feld; wert: any; setze: (v: unknown) => void; fehlt?: Luecke[] }) {
   const id = useId()
   const text = { id, value: wert, placeholder: f.platzhalter, onChange: (e: { target: { value: string } }) => setze(e.target.value) }
   const art = f.typ ?? 'text'
   if (art === 'unterschrift') {
-    return <div className="tool-breit"><Unterschrift titel={f.label} wert={wert} setze={setze} /></div>
+    return <div className="tool-breit" data-feld={f.feld}><Unterschrift titel={f.label} wert={wert} setze={setze} fehlt={fehlt} /></div>
   }
   return (
-    <div className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
+    <div data-feld={f.feld} className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
       <label htmlFor={id}>{f.label}{f.hinweis && <small>{f.hinweis}</small>}</label>
       {art === 'text' && <input {...text} />}
       {art === 'datum' && <input type="date" {...text} />}
@@ -380,7 +391,7 @@ function Liste({ abschnitt: a, daten, gesperrt, zeilen, setze }: { abschnitt: Li
   const aendere = (id: string, feld: string, wert: string | number) =>
     setze(zeilen.map(z => (z.id === id ? { ...z, [feld]: wert } : z)))
   return (
-    <div style={S.tableWrap}>
+    <div style={S.tableWrap} data-feld={a.liste}>
       <div className="tool-zeile tool-zeile-kopf" style={raster}>
         {spalten.map(s => <span key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>{s.titel}</span>)}
         <span />
