@@ -3,7 +3,7 @@ import { fmtEur, fmtZahl } from '../../baukasten/format'
 import { PFAD, calcErgebnis, materialZeilen, type RegieDaten } from './definition'
 
 /** Erzeugt das PDF. Läuft nur auf dem Server, nachdem die Zahlung geprüft wurde. */
-export function erstellePdf(d: RegieDaten): ArrayBuffer {
+export function erstellePdf(d: RegieDaten, vorschau?: boolean): ArrayBuffer {
   const e = calcErgebnis(d)
   const material = materialZeilen(d)
   const aufschlagZeigen = !d.aufschlagAusblenden && d.materialAufschlag !== 0
@@ -38,5 +38,5 @@ export function erstellePdf(d: RegieDaten): ArrayBuffer {
       [`MwSt. ${fmtZahl(d.mwst)} %`, fmtEur(e.mwstBetrag)],
     ], ['Gesamtbetrag', fmtEur(e.brutto)])
     .unterschriften('Datum, Unterschrift Monteur', 'Datum, Name und Unterschrift Auftraggeber')
-    .fertig(PFAD)
+    .fertig(PFAD, undefined, vorschau)
 }

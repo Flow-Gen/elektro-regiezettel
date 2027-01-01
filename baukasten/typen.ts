@@ -102,7 +102,7 @@ export interface Definition<D extends object = any> extends Grunddaten {
   texte: {
     /** Überschrift über dem dunklen Kasten */
     kasten: string
-    /** Hinweis nach der Vorschau, z. B. "Kalkulation ist fertig" */
+    /** Überschrift der Vorschau, z. B. "Dein Regiezettel" */
     fertig: string
     /** z. B. "Neuen Regiezettel beginnen" */
     neu: string
@@ -150,5 +150,8 @@ type Zusatz = {
   /** Kostenlose PDF-Dateien, erreichbar unter <Adresse des Werkzeugs>/<Dateiname>.pdf */
   downloads?: Record<string, () => ArrayBuffer>
 }
-export type BelegWerkzeug<D extends object = any> = Definition<D> & Zusatz & { pdf: (daten: D) => ArrayBuffer }
+export type BelegWerkzeug<D extends object = any> = Definition<D> & Zusatz & {
+  /** Mit vorschau kommt quer "VORSCHAU" auf jede Seite (an Beleg.fertig weitergeben). */
+  pdf: (daten: D, vorschau?: boolean) => ArrayBuffer
+}
 export type Werkzeug<D extends object = any> = BelegWerkzeug<D> | (Freischalt & Zusatz)

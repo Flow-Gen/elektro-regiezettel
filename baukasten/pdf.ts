@@ -194,13 +194,25 @@ export class Beleg {
     return this
   }
 
+  /** Quer über die Seite, damit die Vorschau nicht als fertiger Beleg taugt */
+  private wasserzeichen() {
+    const doc = this.doc as any
+    doc.saveGraphicsState()
+    doc.setGState(new doc.GState({ opacity: 0.16 }))
+    this.schrift(64, DUNKEL, true)
+    for (const y of [110, 190, 270]) doc.text('VORSCHAU', 45, y, { angle: 30 })
+    doc.restoreGraphicsState()
+  }
+
   /** Fußzeilen schreiben und fertiges PDF zurückgeben */
-  fertig(adresse: string, hinweis?: string): ArrayBuffer {
+  fertig(adresse: string, hinweis?: string, vorschau = false): ArrayBuffer {
     const { doc } = this
     const seiten = doc.getNumberOfPages()
     this.schrift(7, 130)
     for (let i = 1; i <= seiten; i++) {
       doc.setPage(i)
+      if (vorschau) this.wasserzeichen()
+      this.schrift(7, 130)
       if (hinweis) doc.text(hinweis, RAND, 285.5)
       doc.text(`Erstellt mit flow-gen.ai${adresse}`, RAND, 290)
       doc.text(seiten > 1 ? `Seite ${i} von ${seiten}  ·  ${heuteText()}` : heuteText(), W - RAND, 290, { align: 'right' })

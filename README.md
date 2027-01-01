@@ -46,6 +46,9 @@ Mit `BILDER=<Ordner>` werden Bildschirmfotos und PDFs abgelegt.
 
 ## Bezahlung
 
+Vor dem Kauf zeigt `/api/vorschau` dasselbe PDF mit "VORSCHAU" quer darüber (`baukasten/vorschau.tsx`).
+Das Kauffenster öffnet sich nur auf Klick.
+
 Eine Zahlung gilt für einen Beleg: Die Nummer kommt aus dem Kauf, alle anderen Angaben lassen sich 48 Stunden lang korrigieren.
 
 1. Kaufen: Die Eingaben werden im Browser gemerkt, es geht zu Stripe.

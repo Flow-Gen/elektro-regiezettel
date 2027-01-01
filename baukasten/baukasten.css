@@ -97,3 +97,13 @@
   .rg table { font-size: 0.92rem; hyphens: auto; }
   .rg th, .rg td { padding: 0.5rem 0.55rem; }
 }
+
+/* Vorschau vor dem Kauf: ganzer Bildschirm, Blatt zum Scrollen, Knöpfe oben und unten immer sichtbar */
+.tool-vorschau { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: #4A4640; }
+.tool-vorschau-kopf { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.75rem; background: #1A1A1A; color: #FFF; font-family: 'Barlow', sans-serif; }
+.tool-vorschau button { min-height: 44px; padding: 0.5rem 0.9rem; font: 700 1rem 'Barlow', sans-serif; cursor: pointer; }
+.tool-vorschau-kopf button { flex-shrink: 0; background: #FFF; color: #1A1A1A; border: 0; }
+.tool-vorschau-blatt { flex: 1; overflow: auto; padding: 0.75rem; text-align: center; color: #FFF; }
+.tool-vorschau-blatt canvas { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto 0.75rem; background: #FFF; }
+.tool-vorschau-fuss { padding: 0.75rem; background: #1A1A1A; }
+.tool-vorschau-fuss button { display: block; width: 100%; max-width: 760px; margin: 0 auto; background: #F5C518; border: 0; color: #1A1A1A; }

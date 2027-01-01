@@ -75,7 +75,28 @@ async function pruefeWerkzeug(slug, zeilen) {
   const vorher = JSON.stringify(await stand())
   if (bilder) { mkdirSync(bilder, { recursive: true }); await seite.screenshot({ path: `${bilder}/${slug}-rechner.png`, fullPage: true }) }
 
+  // Vorschau am Handy: Blatt ist zu sehen, kein Kauffenster davor, Schließen führt zurück
+  await seite.setViewportSize({ width: 360, height: 740 })
+  const vorschau = seite.getByRole('dialog', { name: 'Vorschau' })
   await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.locator('canvas').first().waitFor()
+  await seite.waitForTimeout(2000)
+  ok(await seite.getByRole('dialog').count() === 1 && await vorschau.locator('canvas').first().isVisible(), 'Vorschau zeigt das Blatt, kein Kauffenster von selbst')
+  if (bilder) { mkdirSync(bilder, { recursive: true }); await seite.screenshot({ path: `${bilder}/${slug}-vorschau.png` }) }
+  await vorschau.getByRole('button', { name: /Schließen/ }).click()
+  await vorschau.waitFor({ state: 'detached' })
+  ok(seite.url() === U + P, 'Vorschau lässt sich schließen')
+  await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.waitFor()
+  await seite.goBack()
+  await vorschau.waitFor({ state: 'detached' })
+  ok(seite.url() === U + P, 'Zurück-Taste schließt die Vorschau')
+  await seite.getByRole('button', { name: /^PDF kaufen/ }).click()
+  const fenster = seite.getByRole('dialog', { name: 'PDF kaufen' })
+  await fenster.getByRole('button', { name: 'Schließen' }).click()
+  ok(await fenster.count() === 0, 'Kauffenster nur auf Klick und schließbar')
+  await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.getByRole('button', { name: /^PDF kaufen/ }).click()
   const kaufen = seite.getByRole('button', { name: /Jetzt kaufen/ })
   await kaufen.waitFor()
   const preis = (await seite.content()).match(/(\d+,\d\d) €/)[1]

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { GUELTIG_STUNDEN, LANGTEXT_MAX, pfad, preis } from './format'
 import { bereinige } from './daten'
+import { Vorschau } from './vorschau'
 import type { Definition, Feld, ListenAbschnitt, Zeile } from './typen'
 
 type Daten = Record<string, any>
@@ -47,7 +48,8 @@ const S = {
   btnSecondary: { display: 'block', width: '100%', background: 'none', border: '1px solid #333', padding: '0.75rem', fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: '#666', cursor: 'pointer', marginTop: '0.5rem' },
   priceNote: { textAlign: 'center' as const, fontSize: '0.72rem', color: '#555', marginTop: '0.75rem', lineHeight: 1.5 },
   overlay: { position: 'fixed' as const, inset: 0, background: 'rgba(10,10,10,0.85)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' },
-  modal: { background: '#1A1A1A', border: '1px solid #333', maxWidth: 460, width: '100%', padding: '2.5rem' },
+  modal: { background: '#1A1A1A', border: '1px solid #333', maxWidth: 460, width: '100%', maxHeight: '100%', overflowY: 'auto', padding: '2rem' } as React.CSSProperties,
+  modalZu: { float: 'right', width: 44, height: 44, margin: '-1rem -1rem 0 0', background: 'none', border: 0, color: '#CCC', fontSize: '2rem', cursor: 'pointer' } as React.CSSProperties,
   modalAccent: { width: '3rem', height: '3px', background: '#F5C518', marginBottom: '1.5rem' },
   modalTitle: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.8rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.1, marginBottom: '0.75rem' },
   modalSub: { fontSize: '0.85rem', color: '#888', lineHeight: 1.6, marginBottom: '1.5rem' },
@@ -68,7 +70,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
   const nummernFeld = def.nummer.feld
 
   const [data, setData]                       = useState<Daten>(def.startwerte)
-  const [hasUsedFree, setHasUsedFree]         = useState(false)
+  const [vorschau, setVorschau]               = useState(false)
   const [showPaywall, setShowPaywall]         = useState(false)
   const [loadingPDF, setLoadingPDF]           = useState(false)
   const [loadingCheckout, setLoadingCheckout] = useState(false)
@@ -125,11 +127,6 @@ export function Generator({ def, children }: { def: Definition; children?: React
   const set = useCallback((feld: string, wert: unknown) => {
     setData(prev => ({ ...prev, [feld]: wert }))
   }, [])
-
-  const handleVorschau = () => {
-    setHasUsedFree(true)
-    setTimeout(() => setShowPaywall(true), 1500)
-  }
 
   const handleCheckout = async () => {
     setLoadingCheckout(true)
@@ -193,7 +190,6 @@ export function Generator({ def, children }: { def: Definition; children?: React
     speicher(s => { s.removeItem(KAUF); s.removeItem(ENTWURF) })
     setKaufId('')
     setPaid(false)
-    setHasUsedFree(false)
     setMeldung('')
     setData(prev => ({ ...prev, ...def.beiNeu, ...neuerBeleg() }))
   }
@@ -203,9 +199,18 @@ export function Generator({ def, children }: { def: Definition; children?: React
   return (
     <div style={S.page}>
 
+      {vorschau && (
+        <Vorschau
+          adresse={`${PFAD}/api/vorschau`} daten={data} titel={def.texte.fertig} knopf={`PDF kaufen — ${PREIS}`}
+          schliessen={() => setVorschau(false)}
+          kaufen={() => { setVorschau(false); setShowPaywall(true) }}
+        />
+      )}
+
       {showPaywall && (
         <div style={S.overlay} onClick={() => setShowPaywall(false)}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
+          <div style={S.modal} role="dialog" aria-modal="true" aria-label="PDF kaufen" onClick={e => e.stopPropagation()}>
+            <button type="button" aria-label="Schließen" style={S.modalZu} onClick={() => setShowPaywall(false)}>×</button>
             <div style={S.modalAccent} />
             <div style={S.modalTitle}><Zeilen texte={def.kauf.titel} /></div>
             <div style={S.modalSub}>{def.kauf.text}</div>
@@ -301,20 +306,13 @@ export function Generator({ def, children }: { def: Definition; children?: React
                 </>
               ) : (
                 <>
-                  <button style={S.btnPrimary} onClick={handleVorschau}>
-                    {hasUsedFree ? `PDF kaufen — ${PREIS}` : 'Kostenlose Vorschau'}
+                  <button style={S.btnPrimary} onClick={() => setVorschau(true)}>
+                    Kostenlose Vorschau
                   </button>
-                  {!hasUsedFree && (
-                    <button style={S.btnSecondary} onClick={() => setShowPaywall(true)}>
-                      PDF kaufen — {PREIS}
-                    </button>
-                  )}
-                  <p style={S.priceNote}>
-                    {hasUsedFree
-                      ? `${def.texte.fertig} — PDF für ${PREIS} freischalten`
-                      : `Vorschau kostenlos · PDF-Export für ${PREIS}, einmalig, kein Abo`
-                    }
-                  </p>
+                  <button style={{ ...S.btnSecondary, color: '#BBB' }} onClick={() => setShowPaywall(true)}>
+                    PDF kaufen — {PREIS}
+                  </button>
+                  <p style={S.priceNote}>Vorschau kostenlos · PDF-Export für {PREIS}, einmalig, kein Abo</p>
                 </>
               )}
               {meldung && (

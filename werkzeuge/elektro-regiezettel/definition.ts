@@ -109,7 +109,7 @@ export const definition: Definition<RegieDaten> = {
   },
   texte: {
     kasten: 'Kalkulation',
-    fertig: 'Kalkulation ist fertig',
+    fertig: 'Dein Regiezettel',
     neu: 'Neuen Regiezettel beginnen',
   },
   startwerte: {

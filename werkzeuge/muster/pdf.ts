@@ -2,7 +2,7 @@ import { Beleg } from '../../baukasten/pdf'
 import { fmtEur, fmtZahl } from '../../baukasten/format'
 import { PFAD, rechne, type MusterDaten } from './definition'
 
-export function erstellePdf(d: MusterDaten): ArrayBuffer {
+export function erstellePdf(d: MusterDaten, vorschau?: boolean): ArrayBuffer {
   const e = rechne(d)
   return new Beleg({ firma: d.firmaName, anschrift: [d.firmaOrt], titel: 'Muster', nummer: d.nummer, datum: d.datum })
     .adressen({ titel: 'Kunde', zeilen: [d.kundeName] }, { titel: 'Betrieb', zeilen: [d.firmaName, d.firmaOrt] })
@@ -15,5 +15,5 @@ export function erstellePdf(d: MusterDaten): ArrayBuffer {
     ], d.posten.map(p => [p.text, fmtZahl(p.menge), fmtEur(p.preis)]))
     .summen([['Netto', fmtEur(e.netto)], [`MwSt. ${d.mwst}%`, fmtEur(e.mwst)]], ['Gesamt', fmtEur(e.brutto)])
     .unterschriften('Datum, Unterschrift Betrieb', 'Datum, Unterschrift Kunde')
-    .fertig(PFAD)
+    .fertig(PFAD, undefined, vorschau)
 }
