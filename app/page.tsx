@@ -5,6 +5,7 @@ import {
   PFAD, PREIS_TEXT, GUELTIG_STUNDEN, bereinigeDaten, calcErgebnis, fmtEur,
   type Position, type RegieDaten,
 } from '../lib/regiezettel'
+import { RatgeberLinks } from '../ratgeber/tool-links'
 
 // Zwischenspeicher im Browser des Kunden, damit beim Bezahlen nichts verloren geht
 const ENTWURF = 'rz_entwurf'
@@ -86,7 +87,6 @@ const S = {
   checkItem: { display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.82rem', color: '#CCC' },
   checkMark: { color: '#F5C518', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0, marginTop: '0.05rem' },
   modalPrice: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase' as const, color: '#555', marginBottom: '0.5rem' },
-  twoCol: { display: 'grid', gridTemplateColumns: '1fr 300px', gap: '2rem', alignItems: 'start' } as React.CSSProperties,
 }
 
 export default function ElektroRegiezettel() {
@@ -298,7 +298,7 @@ export default function ElektroRegiezettel() {
       </div>
 
       <div style={S.main}>
-        <div style={S.twoCol}>
+        <div className="tool-spalten">
           <div>
             <div style={S.section}>
               <div style={S.sectionHead}>Ihr Betrieb<div style={S.sectionLine} /></div>
@@ -349,7 +349,7 @@ export default function ElektroRegiezettel() {
             <div style={S.section}>
               <div style={S.sectionHead}>Material & Lieferungen<div style={S.sectionLine} /></div>
               <div style={S.tableWrap}>
-                <div style={S.tableHeader}>
+                <div className="tool-zeile" style={S.tableHeader}>
                   <span style={S.tableHeadCell}>Bezeichnung</span>
                   <span style={{ ...S.tableHeadCell, textAlign: 'right' }}>Menge</span>
                   <span style={S.tableHeadCell}>Einh.</span>
@@ -357,7 +357,7 @@ export default function ElektroRegiezettel() {
                   <span />
                 </div>
                 {data.positionen.map(p => (
-                  <div key={p.id} style={S.tableRow}>
+                  <div key={p.id} className="tool-zeile" style={S.tableRow}>
                     <input style={S.tableInput} value={p.beschreibung} onChange={e => setPos(p.id, 'beschreibung', e.target.value)} placeholder="Materialbezeichnung..." />
                     <input style={S.tableNumInput} type="number" value={p.menge} onChange={e => setPos(p.id, 'menge', parseFloat(e.target.value) || 0)} />
                     <input style={{ ...S.tableInput, fontSize: '0.8rem' }} value={p.einheit} onChange={e => setPos(p.id, 'einheit', e.target.value)} />
@@ -428,6 +428,8 @@ export default function ElektroRegiezettel() {
           </div>
         </div>
       </div>
+
+      <RatgeberLinks />
     </div>
   )
 }
