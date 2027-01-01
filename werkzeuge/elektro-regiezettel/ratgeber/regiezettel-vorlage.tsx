@@ -21,7 +21,7 @@ export const seite: Ratgeber = {
       <li>Material mit Menge und Einheit</li>
       <li>Unterschrift von Monteur und Auftraggeber</li>
     </ul>
-    <p>Preise stehen bewusst nicht darauf. Der Kunde bestätigt auf der Baustelle, was getan wurde. Gerechnet wird danach im Büro.</p>
+    <p>Preise stehen bewusst nicht darauf. Der Kunde bestätigt auf der Baustelle, was getan wurde. Die Preise kommen später auf die Rechnung.</p>
     <h2>So nutzt du sie auf der Baustelle</h2>
     <ol>
       <li>Trag vor Beginn ein, wer die Zusatzarbeit beauftragt hat. Lass dir den Auftrag am besten gleich schriftlich bestätigen.</li>
@@ -34,16 +34,17 @@ export const seite: Ratgeber = {
     <div className="tabelle"><table>
       <thead><tr><th></th><th>PDF-Vorlage</th><th>Regiezettel-Generator</th></tr></thead>
       <tbody>
-        <tr><td>Wofür</td><td>Zeiten und Material vor Ort festhalten</td><td>Beträge ausrechnen</td></tr>
+        <tr><td>Wofür</td><td>Zeiten und Material vor Ort festhalten</td><td>dasselbe, digital</td></tr>
         <tr><td>Ausfüllen</td><td>mit dem Stift</td><td>am Handy oder Rechner</td></tr>
-        <tr><td>Rechnet Lohn, Fahrt, Aufschlag und MwSt.</td><td>nein</td><td>ja</td></tr>
-        <tr><td>Feld für Tätigkeit und Unterschrift</td><td>ja</td><td>ja</td></tr>
-        <tr><td>Preis</td><td>kostenlos</td><td>Rechnen kostenlos, PDF {PREIS_TEXT}</td></tr>
+        <tr><td>Rechnet Stunden zusammen</td><td>nein</td><td>ja</td></tr>
+        <tr><td>Rechnet Lohn, Fahrt, Aufschlag und MwSt.</td><td>nein</td><td>ja, wenn du die Preise einschaltest</td></tr>
+        <tr><td>Unterschrift des Kunden</td><td>auf Papier</td><td>auf dem Bildschirm</td></tr>
+        <tr><td>Preis</td><td>kostenlos</td><td>Ausfüllen kostenlos, PDF {PREIS_TEXT}</td></tr>
       </tbody>
     </table></div>
-    <p>Beides passt zusammen: Auf der Baustelle lässt du die Vorlage unterschreiben, danach rechnest du die Beträge im Generator aus.</p>
+    <p>Wer lieber mit dem Stift arbeitet, nimmt die Vorlage. Im Generator trägst du alles am Handy ein und lässt den Kunden dort unterschreiben.</p>
     <h2>Und eine Excel-Vorlage?</h2>
-    <p>Eine Excel-Datei bieten wir nicht an. Wenn es dir ums Rechnen geht, kannst du die Summen im Generator kostenlos ausrechnen lassen. Bezahlen musst du nur, wenn du das fertige PDF haben möchtest.</p>
+    <p>Eine Excel-Datei bieten wir nicht an. Wenn es dir ums Rechnen geht, schalte im Generator die Preise ein: Die Summen siehst du kostenlos. Bezahlen musst du nur, wenn du das fertige PDF haben möchtest.</p>
   </>,
   quellen: [Q.bauprofessor, Q.vob15],
   verwandt: ['regiezettel-pflichtangaben', 'regiezettel-nicht-unterschrieben', 'regiearbeiten-abrechnen'],

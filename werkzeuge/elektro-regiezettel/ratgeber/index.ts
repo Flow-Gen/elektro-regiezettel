@@ -19,8 +19,8 @@ export const ratgeber: RatgeberBereich = {
     einleitung: 'Hier findest du Antworten auf Fragen, die bei Arbeiten nach Stunden immer wieder auftauchen.',
   },
   kasten: {
-    titel: 'Beträge ausrechnen lassen',
-    text: `Stunden, Fahrt und Material eintragen, der Generator rechnet Aufschlag und MwSt. aus. Das Rechnen ist kostenlos, das fertige PDF kostet einmalig ${PREIS_TEXT}.`,
+    titel: 'Regiezettel am Handy ausfüllen',
+    text: `Zeiten, Arbeiten und Material eintragen und den Kunden auf dem Bildschirm unterschreiben lassen. Preise rechnet der Generator nur dazu, wenn du willst. Ausfüllen ist kostenlos, das fertige PDF kostet einmalig ${PREIS_TEXT}.`,
     knopf: 'Zum Regiezettel-Generator',
   },
   links: {

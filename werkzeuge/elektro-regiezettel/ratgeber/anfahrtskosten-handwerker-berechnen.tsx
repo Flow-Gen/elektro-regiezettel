@@ -32,7 +32,7 @@ export const seite: Ratgeber = {
     </ul>
     <h2>Kann der Kunde die Anfahrt von der Steuer absetzen?</h2>
     <p>Ja. Bei Handwerkerleistungen im Privathaushalt zählen Fahrtkosten zu den begünstigten Kosten. Abziehbar sind 20 Prozent, zusammen mit den Arbeitskosten höchstens 1.200 € im Jahr. Dafür braucht der Kunde eine Rechnung mit getrennt ausgewiesenen Kosten und muss unbar zahlen, zum Beispiel per Überweisung.</p>
-    <p>Im Generator gibst du die gesamte Fahrtzeit und die einfache Strecke ein. Den Rückweg bei den Kilometern rechnet er dazu. Die Fahrtzeit nimmt er mit demselben Satz wie die Arbeitszeit. Die komplette Abrechnung zeigt <L zu="regiearbeiten-abrechnen">Regiearbeiten abrechnen</L>.</p>
+    <p>Im Generator schaltest du „Preise mit auf den Zettel“ ein und gibst die gesamte Fahrtzeit und die einfache Strecke ein. Den Rückweg bei den Kilometern rechnet er dazu. Die Fahrtzeit nimmt er mit demselben Satz wie die Arbeitszeit. Die komplette Abrechnung zeigt <L zu="regiearbeiten-abrechnen">Regiearbeiten abrechnen</L>.</p>
   </>,
   quellen: [Q.test, Q.anfahrt, Q.steuerbonus],
   verwandt: ['elektriker-stundensatz-berechnen', 'regiearbeiten-abrechnen', 'materialaufschlag-elektriker'],

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { Unterschrift } from './unterschrift'
+import { Unterschrift } from '../../baukasten/unterschrift'
 import { GRATIS, PFAD, PREIS_TEXT, definition } from './definition'
 import { leereListe, protokoll, sammelbericht } from './pdf'
 import {

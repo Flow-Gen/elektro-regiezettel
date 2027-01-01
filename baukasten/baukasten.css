@@ -107,3 +107,19 @@
 .tool-vorschau-blatt canvas { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto 0.75rem; background: #FFF; }
 .tool-vorschau-fuss { padding: 0.75rem; background: #1A1A1A; }
 .tool-vorschau-fuss button { display: block; width: 100%; max-width: 760px; margin: 0 auto; background: #F5C518; border: 0; color: #1A1A1A; }
+
+/* Unterschrift mit dem Finger */
+.unterschrift { margin: 1rem 0; font-family: 'Barlow', sans-serif; }
+.unterschrift > span { display: block; font-size: 0.85rem; font-weight: 600; color: #55504A; }
+.unterschrift img, .unterschrift canvas { display: block; box-sizing: border-box; width: 100%; background: #FFF; }
+.unterschrift img { max-width: 360px; border: 1px solid #D8D0C4; }
+.unterschrift canvas { max-width: 600px; aspect-ratio: 3 / 1; border: 2px dashed #1A1A1A; touch-action: none; }
+.unterschrift-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.unterschrift button { min-height: 44px; padding: 0.5rem 0.9rem; border: 1px solid #1A1A1A; background: #FFF; color: #1A1A1A; font: 600 0.95rem 'Barlow', sans-serif; cursor: pointer; }
+.unterschrift button.unterschrift-haupt { background: #F5C518; border-color: #F5C518; font-weight: 800; }
+
+/* Nach der Unterschrift ist das Unterschriebene gesperrt */
+.tool-sperre { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tool-sperre:disabled input, .tool-sperre:disabled textarea, .tool-zeile input:disabled { color: #6B6357; background: #EDE8E0; }
+.tool-zeile button:disabled { visibility: hidden; }
+@media (max-width: 760px) { .tool-zeile label.zeit { flex-basis: 84px; } }

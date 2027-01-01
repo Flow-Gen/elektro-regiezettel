@@ -11,7 +11,7 @@ export interface Feld {
   feld: string
   label: string
   /** Ohne Angabe ein einzeiliger Text */
-  typ?: 'text' | 'langtext' | 'zahl' | 'datum' | 'auswahl' | 'haken'
+  typ?: 'text' | 'langtext' | 'zahl' | 'datum' | 'auswahl' | 'haken' | 'unterschrift'
   platzhalter?: string
   /** Schrittweite bei Zahlen */
   schritt?: number
@@ -25,6 +25,10 @@ export interface Feld {
 
 export interface FeldAbschnitt {
   titel: string
+  /** Nur zeigen, wenn dieser Haken gesetzt ist */
+  nurWenn?: string
+  /** Nach der Unterschrift (Definition.sperre) nicht mehr änderbar */
+  gesperrt?: boolean
   /** Felder nebeneinander am Rechner. Auf dem Handy rücken sie von selbst untereinander. */
   spalten: 1 | 2 | 3 | 4
   felder: Feld[]
@@ -33,7 +37,9 @@ export interface FeldAbschnitt {
 export interface Spalte {
   feld: string
   titel: string
-  typ?: 'text' | 'zahl'
+  typ?: 'text' | 'zahl' | 'zeit'
+  /** Nur zeigen, wenn dieser Haken gesetzt ist. Solche Spalten (z. B. Preise) bleiben auch nach der Unterschrift änderbar. */
+  nurWenn?: string
   /** Breite am Rechner, z. B. "1fr" oder "80px". Die erste Spalte steht auf dem Handy in einer eigenen Zeile. */
   breite: string
   platzhalter?: string
@@ -42,6 +48,8 @@ export interface Spalte {
 
 export interface ListenAbschnitt {
   titel: string
+  nurWenn?: string
+  gesperrt?: boolean
   /** Name der Liste in den Formulardaten */
   liste: string
   spalten: Spalte[]
@@ -93,6 +101,8 @@ export interface Definition<D extends object = any> extends Grunddaten {
   dateiname: string
   /** Belegnummer: eine Zahlung gilt für eine Nummer. */
   nummer: { feld: keyof D & string; praefix: string }
+  /** Ist dieses Unterschriftsfeld ausgefüllt, sind alle Abschnitte mit gesperrt: true zu. */
+  sperre?: keyof D & string
   /** Dieses Feld startet mit dem heutigen Datum. */
   datumHeute?: keyof D & string
   /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */

@@ -20,8 +20,7 @@
 .rw-zurueck { display: inline-block; margin-top: 1rem; padding: 0.5rem 0; color: #1A1A1A; font-weight: 600; }
 .rw-felder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0.5rem 0; }
 .rw-feld { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.25rem 0; }
-.rw-feld label, .rw-wahl > span, .rw-unterschrift > span { font-size: 0.85rem; font-weight: 600; color: #55504A; }
-.rw-feld input, .rw-feld select, .rw-feld textarea { width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #CFC6B8; border-radius: 0; background: #FFF; color: #1A1A1A; font: 16px 'Barlow', sans-serif; }
+.rw-feld label, .rw-wahl > span, .rw-feld input, .rw-feld select, .rw-feld textarea { width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #CFC6B8; border-radius: 0; background: #FFF; color: #1A1A1A; font: 16px 'Barlow', sans-serif; }
 .rw-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
 .rw-knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.5rem 0.9rem; border: 1px solid #1A1A1A; background: #FFF; color: #1A1A1A; font: 600 0.95rem 'Barlow', sans-serif; text-decoration: none; cursor: pointer; }
 .rw-haupt { background: #F5C518; border-color: #F5C518; font-weight: 800; }
@@ -48,9 +47,6 @@
 .rw-karte.rw-mangel { border-left-color: #8A2C20; }
 .rw-haken { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
 .rw-haken input, .rw-entwurf input { width: 20px; height: 20px; accent-color: #F5C518; vertical-align: middle; }
-.rw-unterschrift { margin: 1rem 0; }
-.rw-unterschrift img { display: block; width: 100%; max-width: 360px; background: #FFF; border: 1px solid #D8D0C4; }
-.rw-unterschrift canvas { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; background: #FFF; border: 2px dashed #1A1A1A; touch-action: none; }
 .rw-schirm { position: fixed; inset: 0; z-index: 10; background: rgba(10, 10, 10, 0.85); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .rw-schirm > div { background: #FFF; max-width: 440px; width: 100%; max-height: 100%; overflow: auto; padding: 1.25rem; }
 .rw-schirm h2 { margin-top: 0; }

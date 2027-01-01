@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { GUELTIG_STUNDEN, LANGTEXT_MAX, pfad, preis } from './format'
 import { bereinige } from './daten'
 import { Vorschau } from './vorschau'
+import { Unterschrift } from './unterschrift'
 import type { Definition, Feld, ListenAbschnitt, Zeile } from './typen'
 
 type Daten = Record<string, any>
@@ -77,6 +78,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
   const [paid, setPaid]                       = useState(false)
   const [kaufId, setKaufId]                   = useState('')
   const [meldung, setMeldung]                 = useState('')
+  const [geladen, setGeladen]                 = useState(false)
 
   const neuerBeleg = (): Daten => ({
     [nummernFeld]: neueNummer(def.nummer.praefix),
@@ -96,7 +98,9 @@ export function Generator({ def, children }: { def: Definition; children?: React
     })
     const id = ausUrl || gespeichert
 
-    if (entwurf && (id || params.has('cancelled'))) setData(entwurf)
+    // Der letzte Stand kommt immer zurück, auch wenn das Handy die Seite neu geladen hat
+    if (entwurf) setData(entwurf)
+    setGeladen(true)
     if (ausUrl || params.has('cancelled')) {
       window.history.replaceState(null, '', window.location.pathname)
     }
@@ -116,13 +120,17 @@ export function Generator({ def, children }: { def: Definition; children?: React
         if (ausUrl) setMeldung(json.error)
         // Abgelaufen oder ungültig: vergessen. Bei Störungen oder ausstehender Zahlung behalten.
         if (res.status < 500 && res.status !== 402) {
-          speicher(s => { s.removeItem(KAUF); if (!ausUrl) s.removeItem(ENTWURF) })
+          speicher(s => s.removeItem(KAUF))
           setData(prev => ({ ...prev, [nummernFeld]: neueNummer(def.nummer.praefix) }))
         }
       })
       .catch(() => setMeldung('Die Zahlung konnte gerade nicht geprüft werden. Bitte die Seite neu laden.'))
   // Nur einmal beim Öffnen der Seite
   }, [])
+
+  useEffect(() => {
+    if (geladen) speicher(s => s.setItem(ENTWURF, JSON.stringify(data)))
+  }, [data, geladen])
 
   const set = useCallback((feld: string, wert: unknown) => {
     setData(prev => ({ ...prev, [feld]: wert }))
@@ -187,6 +195,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
   }
 
   const handleNeu = () => {
+    if (!window.confirm('Neu beginnen? Auftrag, Zeiten, Material und Unterschriften werden geleert.')) return
     speicher(s => { s.removeItem(KAUF); s.removeItem(ENTWURF) })
     setKaufId('')
     setPaid(false)
@@ -195,6 +204,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
   }
 
   const ergebnis = def.kalkulation?.(data)
+  const gesperrt = !!(def.sperre && data[def.sperre])
 
   return (
     <div style={S.page}>
@@ -260,18 +270,24 @@ export function Generator({ def, children }: { def: Definition; children?: React
       <div style={S.main}>
         <div className="tool-spalten">
           <div>
-            {def.abschnitte.map(a => (
-              <div key={a.titel} style={S.section}>
-                <div style={S.sectionHead}>{a.titel}<div style={S.sectionLine} /></div>
-                {'liste' in a
-                  ? <Liste abschnitt={a} zeilen={data[a.liste]} setze={z => set(a.liste, z)} />
-                  : (
-                    <div className={`tool-felder tool-felder-${a.spalten}`}>
-                      {a.felder.map(f => <Eingabe key={f.feld} feld={f} wert={data[f.feld]} setze={v => set(f.feld, v)} />)}
-                    </div>
-                  )}
-              </div>
-            ))}
+            {def.abschnitte.filter(a => !a.nurWenn || data[a.nurWenn]).map(a => {
+              const zu = gesperrt && !!a.gesperrt
+              return (
+                <div key={a.titel} style={S.section}>
+                  <div style={S.sectionHead}>{a.titel}<div style={S.sectionLine} /></div>
+                  {'liste' in a
+                    ? <Liste abschnitt={a} daten={data} gesperrt={zu} zeilen={data[a.liste]} setze={z => set(a.liste, z)} />
+                    : (
+                      <fieldset className="tool-sperre" disabled={zu}>
+                        <div className={`tool-felder tool-felder-${a.spalten}`}>
+                          {a.felder.map(f => <Eingabe key={f.feld} feld={f} wert={data[f.feld]} setze={v => set(f.feld, v)} />)}
+                        </div>
+                      </fieldset>
+                    )}
+                </div>
+              )
+            })}
+            {gesperrt && <p role="status">Unterschrieben: Die unterschriebenen Angaben sind gesperrt. Zum Ändern die Unterschrift löschen und neu unterschreiben lassen.</p>}
           </div>
 
           <div>
@@ -313,6 +329,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
                     PDF kaufen — {PREIS}
                   </button>
                   <p style={S.priceNote}>Vorschau kostenlos · PDF-Export für {PREIS}, einmalig, kein Abo</p>
+                  <button style={S.btnSecondary} onClick={handleNeu}>{def.texte.neu}</button>
                 </>
               )}
               {meldung && (
@@ -337,6 +354,9 @@ function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: u
   const id = useId()
   const text = { id, value: wert, placeholder: f.platzhalter, onChange: (e: { target: { value: string } }) => setze(e.target.value) }
   const art = f.typ ?? 'text'
+  if (art === 'unterschrift') {
+    return <div className="tool-breit"><Unterschrift titel={f.label} wert={wert} setze={setze} /></div>
+  }
   return (
     <div className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
       <label htmlFor={id}>{f.label}{f.hinweis && <small>{f.hinweis}</small>}</label>
@@ -354,30 +374,31 @@ function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: u
 }
 
 /** Tabelle mit beliebig vielen Zeilen. Auf dem Handy wird jede Zeile zu einer kleinen Karte. */
-function Liste({ abschnitt: a, zeilen, setze }: { abschnitt: ListenAbschnitt; zeilen: Zeile[]; setze: (z: Zeile[]) => void }) {
-  const raster = { '--spalten': [...a.spalten.map(s => s.breite), '36px'].join(' ') } as React.CSSProperties
+function Liste({ abschnitt: a, daten, gesperrt, zeilen, setze }: { abschnitt: ListenAbschnitt; daten: Daten; gesperrt: boolean; zeilen: Zeile[]; setze: (z: Zeile[]) => void }) {
+  const spalten = a.spalten.filter(s => !s.nurWenn || daten[s.nurWenn])
+  const raster = { '--spalten': [...spalten.map(s => s.breite), '36px'].join(' ') } as React.CSSProperties
   const aendere = (id: string, feld: string, wert: string | number) =>
     setze(zeilen.map(z => (z.id === id ? { ...z, [feld]: wert } : z)))
   return (
     <div style={S.tableWrap}>
       <div className="tool-zeile tool-zeile-kopf" style={raster}>
-        {a.spalten.map(s => <span key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>{s.titel}</span>)}
+        {spalten.map(s => <span key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>{s.titel}</span>)}
         <span />
       </div>
       {zeilen.map((z, i) => (
         <div key={z.id} className="tool-zeile" style={raster}>
-          {a.spalten.map(s => (
-            <label key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>
+          {spalten.map(s => (
+            <label key={s.feld} className={s.typ === 'zahl' ? 'rechts' : s.typ}>
               <span>{s.titel}</span>
               {s.typ === 'zahl'
-                ? <input type="number" inputMode="decimal" step={s.schritt} value={z[s.feld]} onChange={e => aendere(z.id, s.feld, parseFloat(e.target.value) || 0)} />
-                : <input value={z[s.feld]} placeholder={s.platzhalter} onChange={e => aendere(z.id, s.feld, e.target.value)} />}
+                ? <input type="number" inputMode="decimal" step={s.schritt} value={z[s.feld]} disabled={gesperrt && !s.nurWenn} onChange={e => aendere(z.id, s.feld, parseFloat(e.target.value) || 0)} />
+                : <input type={s.typ === 'zeit' ? 'time' : 'text'} value={z[s.feld]} placeholder={s.platzhalter} disabled={gesperrt && !s.nurWenn} onChange={e => aendere(z.id, s.feld, e.target.value)} />}
             </label>
           ))}
-          <button type="button" aria-label={`Zeile ${i + 1} entfernen`} onClick={() => setze(zeilen.filter(x => x.id !== z.id))}>×</button>
+          <button type="button" aria-label={`Zeile ${i + 1} entfernen`} disabled={gesperrt} onClick={() => setze(zeilen.filter(x => x.id !== z.id))}>×</button>
         </div>
       ))}
-      <button style={S.addBtn} onClick={() => setze([...zeilen, { id: Date.now().toString(), ...a.neueZeile } as Zeile])}>+ {a.hinzufuegen}</button>
+      {!gesperrt && <button style={S.addBtn} onClick={() => setze([...zeilen, { id: Date.now().toString(), ...a.neueZeile } as Zeile])}>+ {a.hinzufuegen}</button>}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 // Formular, Texte und Berechnung. Gemeinsam genutzt von Seite und Server.
 import type { Definition } from '../../baukasten/typen'
-import { GUELTIG_STUNDEN, fmtEur, pfad, preis, runde } from '../../baukasten/format'
+import { GUELTIG_STUNDEN, fmtEur, fmtZahl, pfad, preis, runde } from '../../baukasten/format'
 
 const KERN = { slug: 'elektro-regiezettel', preisCent: 390 }
 export const PFAD = pfad(KERN)
@@ -14,6 +14,16 @@ export interface Position {
   einzelpreis: number
 }
 
+export interface Zeit {
+  id: string
+  name: string
+  /** "07:30" */
+  beginn: string
+  ende: string
+  /** Minuten */
+  pause: number
+}
+
 export interface RegieDaten {
   firmaName: string
   firmaStrasse: string
@@ -22,26 +32,55 @@ export interface RegieDaten {
   kundeName: string
   kundeStrasse: string
   kundePlzOrt: string
+  /** Leer: wie Anschrift des Auftraggebers */
+  baustelle: string
+  beauftragtVon: string
+  beauftragtAm: string
   auftragNr: string
   datum: string
   /** Ausgeführte Arbeiten, mehrzeilig. */
   taetigkeit: string
+  zeiten: Zeit[]
   fahrtzeit: number
   fahrtkmEinfach: number
-  arbeitsstunden: number
+  positionen: Position[]
+  geraete: Position[]
+  /** Aus: der Zettel geht ohne Preise an den Kunden (Standard) */
+  preiseZeigen: boolean
   stundenlohn: number
   kmPauschale: number
   materialAufschlag: number
   /** Aufschlag im PDF nicht nennen, sondern in die Einzelpreise einrechnen. */
   aufschlagAusblenden: boolean
   mwst: number
-  positionen: Position[]
+  unterschriftName: string
+  unterschriftKunde: string
+  unterschriftMonteur: string
 }
+
+/** Arbeitsstunden einer Person. Ende vor Beginn heißt: über Mitternacht. */
+export function stunden(z: Zeit) {
+  const minuten = (t: string) => {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t)
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null
+  }
+  const von = minuten(z.beginn), bis = minuten(z.ende)
+  if (von === null || bis === null) return 0
+  return Math.max(0, (bis - von + (bis < von ? 1440 : 0) - Math.max(0, z.pause)) / 60)
+}
+
+/** Leere Zeilen kommen nicht ins PDF */
+export const zeitZeilen = (d: RegieDaten) => d.zeiten.filter(z => z.name.trim() || z.beginn || z.ende)
+export const gefuellt = (p: Position[]) => p.filter(x => x.beschreibung.trim())
+export const summeStunden = (d: RegieDaten) => d.zeiten.reduce((s, z) => s + stunden(z), 0)
+
+const mitGesamt = (p: Position) => ({ ...p, gesamtpreis: p.menge * p.einzelpreis })
+export const geraeteZeilen = (d: RegieDaten) => gefuellt(d.geraete).map(mitGesamt)
 
 /** Materialpreise, wie sie im PDF stehen. Ausgeblendeter Aufschlag steckt schon im Einzelpreis. */
 export function materialZeilen(d: RegieDaten) {
   const faktor = 1 + d.materialAufschlag / 100
-  return d.positionen.map(p => {
+  return gefuellt(d.positionen).map(p => {
     const ep = d.aufschlagAusblenden ? runde(p.einzelpreis * faktor) : p.einzelpreis
     const gp = p.menge * ep
     return { ...p, einzelpreis: ep, gesamtpreis: d.aufschlagAusblenden ? runde(gp) : gp }
@@ -50,26 +89,35 @@ export function materialZeilen(d: RegieDaten) {
 
 export function calcErgebnis(d: RegieDaten) {
   const fahrtkostenNetto = d.fahrtkmEinfach * 2 * d.kmPauschale
-  const fahrtzeit_h      = d.fahrtzeit / 60
-  const arbeitslohn      = (d.arbeitsstunden + fahrtzeit_h) * d.stundenlohn
-  const materialNetto    = d.positionen.reduce((s, p) => s + p.menge * p.einzelpreis, 0)
+  const arbeitslohn      = (summeStunden(d) + d.fahrtzeit / 60) * d.stundenlohn
+  const materialNetto    = gefuellt(d.positionen).reduce((s, p) => s + p.menge * p.einzelpreis, 0)
   // Ausgeblendet: aus den gerundeten Zeilen summieren, damit der Kunde die Summe nachrechnen kann
   const materialMitAuf   = d.aufschlagAusblenden
     ? materialZeilen(d).reduce((s, p) => s + p.gesamtpreis, 0)
     : materialNetto * (1 + d.materialAufschlag / 100)
-  const netto            = arbeitslohn + fahrtkostenNetto + materialMitAuf
+  const geraeteNetto     = geraeteZeilen(d).reduce((s, p) => s + p.gesamtpreis, 0)
+  const netto            = arbeitslohn + fahrtkostenNetto + materialMitAuf + geraeteNetto
   const mwstBetrag       = netto * (d.mwst / 100)
-  const brutto           = netto + mwstBetrag
   return {
     fahrtkostenNetto: runde(fahrtkostenNetto),
     arbeitslohn:      runde(arbeitslohn),
     materialNetto:    runde(materialNetto),
     materialMitAuf:   runde(materialMitAuf),
+    geraeteNetto:     runde(geraeteNetto),
     netto:            runde(netto),
     mwstBetrag:       runde(mwstBetrag),
-    brutto:           runde(brutto),
+    brutto:           runde(netto + mwstBetrag),
   }
 }
+
+const positionsSpalten = (platzhalter: string) => [
+  { feld: 'beschreibung', titel: 'Bezeichnung', breite: '1fr', platzhalter },
+  { feld: 'menge', titel: 'Menge', typ: 'zahl' as const, breite: '70px' },
+  { feld: 'einheit', titel: 'Einh.', breite: '60px' },
+  { feld: 'einzelpreis', titel: 'EP netto', typ: 'zahl' as const, breite: '80px', schritt: 0.01, nurWenn: 'preiseZeigen' },
+]
+
+const leereZeit = { id: '1', name: '', beginn: '', ende: '', pause: 0 }
 
 export const definition: Definition<RegieDaten> = {
   ...KERN,
@@ -79,54 +127,58 @@ export const definition: Definition<RegieDaten> = {
   dateiname: 'Regiezettel',
   nummer: { feld: 'auftragNr', praefix: 'RG' },
   datumHeute: 'datum',
+  sperre: 'unterschriftKunde',
   // So hießen die Zwischenspeicher schon vor dem Baukasten. Ändern würde offene Käufe abreißen lassen.
   speicher: 'rz',
   suche: {
-    titel: 'Elektro Regiezettel Generator – Regie\u00adarbeiten korrekt abrechnen | flow-gen.ai',
-    beschreibung: `Regiezettel für Elektriker in 60 Sekunden erstellen. Fahrtzeit, Stundenlohn, Material-Aufschlag und MwSt automatisch berechnet. Druckfertig als PDF – ${PREIS_TEXT}.`,
-    stichworte: 'Elektro Regiezettel, Regiearbeiten abrechnen, Elektriker Stundenzettel, Regie Rechner, Elektro Auftragszettel',
+    titel: 'Elektro Regiezettel am Handy ausfüllen und unterschreiben | flow-gen.ai',
+    beschreibung: `Regiezettel für Elektriker: Zeiten, Arbeiten und Material am Handy eintragen, Kunde unterschreibt auf dem Bildschirm. PDF für ${PREIS_TEXT}, Preise nur auf Wunsch.`,
+    stichworte: 'Elektro Regiezettel, Regiezettel Vorlage, Regiearbeiten abrechnen, Elektriker Stundenzettel, Stundenlohnzettel',
     kurztitel: 'Elektro Regiezettel Generator',
-    teilen: 'Regiearbeiten in 60 Sekunden korrekt abrechnen. Direkt als PDF.',
-    schema: 'Regiezettel für Elektriker automatisch berechnen und als PDF exportieren',
+    teilen: 'Regiezettel am Handy ausfüllen, unterschreiben lassen und als PDF sichern.',
+    schema: 'Regiezettel für Elektriker am Handy ausfüllen, unterschreiben lassen und als PDF exportieren',
   },
   kopf: {
     symbol: '⚡',
-    zeile: '⚡ Elektro · Handwerk · Abrechnung',
+    zeile: '⚡ Elektro · Handwerk · Regiearbeiten',
     titel: ['Regiezettel', 'Generator'],
-    text: 'Fahrtzeit, Stundenlohn, Material-Aufschlag und MwSt automatisch kalkuliert. Einmal eingeben — druckfertiges PDF in Sekunden.',
-    merkmale: ['Kein Abo', 'Sofort-Download', 'DIN A4 PDF', `${PREIS_TEXT} Einmalkauf`],
+    text: 'Zeiten, Arbeiten und Material auf der Baustelle eintragen und den Kunden direkt am Handy unterschreiben lassen. Preise kommen nur dazu, wenn du willst.',
+    merkmale: ['Kein Abo', 'Unterschrift am Handy', 'DIN A4 PDF', `${PREIS_TEXT} Einmalkauf`],
   },
   kauf: {
     titel: ['Regiezettel als', 'PDF exportieren'],
-    text: `Dein Regiezettel ist fertig berechnet. Für den druckfertigen PDF-Export einmalig ${PREIS_TEXT} — kein Abo, keine versteckten Kosten.`,
+    text: `Für den fertigen PDF-Export einmalig ${PREIS_TEXT} — kein Abo, keine versteckten Kosten.`,
     punkte: [
-      'DIN A4, druckoptimiert, sofort versendbar',
-      'Alle Positionen, MwSt-Ausweis, Ihre Firmendaten',
-      'Mit Arbeitsbeschreibung und Feldern für die Unterschriften',
+      'DIN A4 ohne Wasserzeichen',
+      'Zeiten je Person, Material, Geräte und Unterschrift',
+      'Mit oder ohne Preise',
       `1 Regiezettel, ${GUELTIG_STUNDEN} Stunden lang herunterladbar und korrigierbar`,
-      'Auftragsnummer & Datum automatisch eingetragen',
     ],
   },
   texte: {
-    kasten: 'Kalkulation',
+    kasten: 'Zusammenfassung',
     fertig: 'Dein Regiezettel',
     neu: 'Neuen Regiezettel beginnen',
   },
   startwerte: {
     firmaName: '', firmaStrasse: '', firmaPlzOrt: '', firmaTel: '',
     kundeName: '', kundeStrasse: '', kundePlzOrt: '',
+    baustelle: '', beauftragtVon: '', beauftragtAm: '',
     auftragNr: '',
     datum: '',
     taetigkeit: '',
-    fahrtzeit: 30, fahrtkmEinfach: 15, arbeitsstunden: 4,
+    zeiten: [leereZeit], fahrtzeit: 0, fahrtkmEinfach: 0,
+    positionen: [], geraete: [],
+    preiseZeigen: false,
     stundenlohn: 95, kmPauschale: 0.40, materialAufschlag: 15, aufschlagAusblenden: false, mwst: 19,
-    positionen: [
-      { id: '1', beschreibung: 'NYM-J 3x1,5mm² Mantelleitung', menge: 20, einheit: 'm', einzelpreis: 1.20 },
-      { id: '2', beschreibung: 'Unterputz-Steckdose mit Rahmen', menge: 3, einheit: 'Stk', einzelpreis: 8.50 },
-    ]
+    unterschriftName: '', unterschriftKunde: '', unterschriftMonteur: '',
   },
   // Betrieb und Sätze behalten, nur Auftrag und Kunde leeren
-  beiNeu: { kundeName: '', kundeStrasse: '', kundePlzOrt: '', taetigkeit: '', positionen: [] },
+  beiNeu: {
+    kundeName: '', kundeStrasse: '', kundePlzOrt: '', baustelle: '', beauftragtVon: '', beauftragtAm: '', taetigkeit: '',
+    zeiten: [leereZeit], fahrtzeit: 0, fahrtkmEinfach: 0, positionen: [], geraete: [],
+    unterschriftName: '', unterschriftKunde: '', unterschriftMonteur: '',
+  },
   abschnitte: [
     {
       titel: 'Ihr Betrieb', spalten: 2, felder: [
@@ -137,15 +189,18 @@ export const definition: Definition<RegieDaten> = {
       ],
     },
     {
-      titel: 'Auftraggeber', spalten: 2, felder: [
+      titel: 'Auftraggeber & Baustelle', spalten: 2, gesperrt: true, felder: [
         { feld: 'kundeName', label: 'Name / Firma', platzhalter: 'Max Mustermann' },
-        { feld: 'datum', label: 'Auftragsdatum', typ: 'datum' },
+        { feld: 'datum', label: 'Datum der Arbeit', typ: 'datum' },
         { feld: 'kundeStrasse', label: 'Straße & Nr.', platzhalter: 'Kundenstraße 5' },
         { feld: 'kundePlzOrt', label: 'PLZ & Ort', platzhalter: '12345 Musterstadt' },
+        { feld: 'baustelle', label: 'Baustelle (falls woanders)', platzhalter: 'Musterweg 4, 2. OG links', breit: true },
+        { feld: 'beauftragtVon', label: 'Beauftragt von', platzhalter: 'Frau Beispiel, Bauherrin' },
+        { feld: 'beauftragtAm', label: 'Beauftragt am', typ: 'datum' },
       ],
     },
     {
-      titel: 'Ausgeführte Arbeiten', spalten: 1, felder: [
+      titel: 'Ausgeführte Arbeiten', spalten: 1, gesperrt: true, felder: [
         {
           feld: 'taetigkeit', label: 'Was wurde gemacht?', typ: 'langtext',
           platzhalter: 'Zuleitung Kochfeld neu verlegt, 5 x 2,5 mm², ca. 9 m. Altleitung stillgelegt.',
@@ -153,14 +208,41 @@ export const definition: Definition<RegieDaten> = {
       ],
     },
     {
-      titel: 'Arbeitszeit & Fahrt', spalten: 3, felder: [
-        { feld: 'arbeitsstunden', label: 'Arbeitsstunden (h)', typ: 'zahl', schritt: 0.5 },
-        { feld: 'fahrtzeit', label: 'Fahrtzeit (Min.)', typ: 'zahl', schritt: 5 },
+      titel: 'Arbeitszeiten', liste: 'zeiten', gesperrt: true, hinzufuegen: 'Person hinzufügen',
+      neueZeile: { name: '', beginn: '', ende: '', pause: 0 },
+      spalten: [
+        { feld: 'name', titel: 'Name', breite: '1fr', platzhalter: 'A. Muster (Geselle)' },
+        { feld: 'beginn', titel: 'Beginn', typ: 'zeit', breite: '100px' },
+        { feld: 'ende', titel: 'Ende', typ: 'zeit', breite: '100px' },
+        { feld: 'pause', titel: 'Pause Min.', typ: 'zahl', breite: '80px', schritt: 5 },
+      ],
+    },
+    {
+      titel: 'Fahrt (falls vereinbart)', spalten: 2, gesperrt: true, felder: [
+        { feld: 'fahrtzeit', label: 'Fahrtzeit gesamt (Min.)', typ: 'zahl', schritt: 5 },
         { feld: 'fahrtkmEinfach', label: 'Fahrtstrecke einfach (km)', typ: 'zahl' },
       ],
     },
     {
-      titel: 'Kalkulationssätze', spalten: 4, felder: [
+      titel: 'Material', liste: 'positionen', gesperrt: true, hinzufuegen: 'Material hinzufügen',
+      neueZeile: { beschreibung: '', menge: 1, einheit: 'Stk', einzelpreis: 0 },
+      spalten: positionsSpalten('NYM-J 3x1,5'),
+    },
+    {
+      titel: 'Geräte (nur wenn abgerechnet)', liste: 'geraete', gesperrt: true, hinzufuegen: 'Gerät hinzufügen',
+      neueZeile: { beschreibung: '', menge: 1, einheit: 'h', einzelpreis: 0 },
+      spalten: positionsSpalten('Mauernutfräse'),
+    },
+    {
+      titel: 'Preise', spalten: 1, felder: [
+        {
+          feld: 'preiseZeigen', label: 'Preise mit auf den Zettel', typ: 'haken',
+          hinweis: 'Ohne Haken bestätigt der Kunde nur Arbeiten, Zeiten und Material. Die Preise kommen dann auf die Rechnung.',
+        },
+      ],
+    },
+    {
+      titel: 'Kalkulationssätze', spalten: 4, nurWenn: 'preiseZeigen', felder: [
         { feld: 'stundenlohn', label: 'Stundenlohn (€/h)', typ: 'zahl', schritt: 5 },
         { feld: 'kmPauschale', label: 'km-Pauschale (€)', typ: 'zahl', schritt: 0.05 },
         { feld: 'materialAufschlag', label: 'Material-Aufschlag (%)', typ: 'zahl' },
@@ -172,24 +254,28 @@ export const definition: Definition<RegieDaten> = {
       ],
     },
     {
-      titel: 'Material & Lieferungen', liste: 'positionen', hinzufuegen: 'Position hinzufügen',
-      neueZeile: { beschreibung: '', menge: 1, einheit: 'Stk', einzelpreis: 0 },
-      spalten: [
-        { feld: 'beschreibung', titel: 'Bezeichnung', breite: '1fr', platzhalter: 'Materialbezeichnung...' },
-        { feld: 'menge', titel: 'Menge', typ: 'zahl', breite: '80px' },
-        { feld: 'einheit', titel: 'Einh.', breite: '80px' },
-        { feld: 'einzelpreis', titel: 'EP netto', typ: 'zahl', breite: '90px', schritt: 0.01 },
+      titel: 'Unterschrift', spalten: 1, felder: [
+        { feld: 'unterschriftName', label: 'Name des Unterschreibenden', platzhalter: 'Frau Beispiel' },
+        { feld: 'unterschriftKunde', label: 'Unterschrift Auftraggeber', typ: 'unterschrift' },
+        { feld: 'unterschriftMonteur', label: 'Unterschrift Monteur', typ: 'unterschrift' },
       ],
     },
   ],
   kalkulation: d => {
+    if (!d.preiseZeigen) {
+      return {
+        zeilen: [['Personen', String(zeitZeilen(d).length)], ['Material', String(gefuellt(d.positionen).length)], ['Geräte', String(gefuellt(d.geraete).length)]],
+        gesamt: ['Stunden', `${fmtZahl(runde(summeStunden(d)))} h`],
+      }
+    }
     const e = calcErgebnis(d)
     return {
       zeilen: [
+        ['Stunden', `${fmtZahl(runde(summeStunden(d)))} h`],
         ['Arbeitslohn', fmtEur(e.arbeitslohn)],
         ['Fahrtkosten', fmtEur(e.fahrtkostenNetto)],
-        ['Material (netto)', fmtEur(e.materialNetto)],
         [`Material +${d.materialAufschlag}%`, fmtEur(e.materialMitAuf)],
+        ['Geräte', fmtEur(e.geraeteNetto)],
         ['Nettobetrag', fmtEur(e.netto)],
         [`MwSt. ${d.mwst}%`, fmtEur(e.mwstBetrag)],
       ],

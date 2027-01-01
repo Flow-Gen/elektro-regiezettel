@@ -29,23 +29,23 @@ export function Unterschrift({ titel, wert, setze }: { titel: string; wert: stri
   }
 
   return (
-    <div className="rw-unterschrift">
+    <div className="unterschrift">
       <span>{titel}</span>
       {wert && <img src={wert} alt={titel} />}
       {offen && (
         <canvas ref={flaeche} width={600} height={200} aria-label={`${titel} zeichnen`}
           onPointerDown={start} onPointerMove={zug} onPointerUp={() => (zeichnet.current = false)} />
       )}
-      <div className="rw-knoepfe">
+      <div className="unterschrift-knoepfe">
         {offen ? (
           <>
-            <button type="button" className="rw-knopf rw-haupt" onClick={() => { setze(flaeche.current!.toDataURL('image/png')); setOffen(false) }}>Übernehmen</button>
-            <button type="button" className="rw-knopf" onClick={() => setOffen(false)}>Abbrechen</button>
+            <button type="button" className="unterschrift-haupt" onClick={() => { setze(flaeche.current!.toDataURL('image/png')); setOffen(false) }}>Übernehmen</button>
+            <button type="button" onClick={() => setOffen(false)}>Abbrechen</button>
           </>
         ) : (
           <>
-            <button type="button" className="rw-knopf" onClick={() => setOffen(true)}>{wert ? 'Neu unterschreiben' : 'Unterschreiben'}</button>
-            {wert && <button type="button" className="rw-knopf" onClick={() => setze('')}>Löschen</button>}
+            <button type="button" onClick={() => setOffen(true)}>{wert ? 'Neu unterschreiben' : 'Unterschreiben'}</button>
+            {wert && <button type="button" onClick={() => setze('')}>Löschen</button>}
           </>
         )}
       </div>

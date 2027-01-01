@@ -32,7 +32,7 @@ export const seite: Ratgeber = {
         <tr className="summe"><td>Gesamt</td><td></td><td className="zahl">415,31 €</td></tr>
       </tbody>
     </table></div>
-    <p>Genau so rechnet auch unser Generator. Wie du auf deine Sätze kommst, steht unter <L zu="elektriker-stundensatz-berechnen">Stundensatz</L>, <L zu="anfahrtskosten-handwerker-berechnen">Anfahrt</L> und <L zu="materialaufschlag-elektriker">Materialaufschlag</L>.</p>
+    <p>Genau so rechnet auch unser Generator, wenn du „Preise mit auf den Zettel“ einschaltest. Wie du auf deine Sätze kommst, steht unter <L zu="elektriker-stundensatz-berechnen">Stundensatz</L>, <L zu="anfahrtskosten-handwerker-berechnen">Anfahrt</L> und <L zu="materialaufschlag-elektriker">Materialaufschlag</L>.</p>
     <h2>Darfst du Zeiten aufrunden?</h2>
     <p>Auf volle Viertelstunden aufrunden darfst du nach Auskunft der Handwerkskammer zu Köln nur, wenn das vorher ausdrücklich vereinbart ist. Große Sprünge sind riskant: Laut Stiftung Warentest hat das Landgericht Düsseldorf es für unzulässig erklärt, jede angefangene halbe Stunde voll zu berechnen. Pausen gehören nicht auf die Rechnung.</p>
     <h2>Wenn es deutlich teurer wird als geschätzt</h2>

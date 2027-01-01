@@ -173,7 +173,7 @@ export class Beleg {
     doc.text(gesamt[0].toUpperCase(), W / 2 + 3, this.y + 7)
     doc.setTextColor(255)
     doc.text(gesamt[1], W - RAND - 3, this.y + 7, { align: 'right' })
-    this.y += 11
+    this.y += 18
     return this
   }
 
@@ -250,7 +250,8 @@ function druckbar(text: string) {
 
 /** Wendet druckbar auf alle Texte an, auch in Tabellenzeilen. */
 export function druckbareDaten<T>(wert: T): T {
-  if (typeof wert === 'string') return druckbar(wert) as T
+  // Bilder (Unterschriften) bleiben, wie sie sind
+  if (typeof wert === 'string') return (wert.startsWith('data:image/') ? wert : druckbar(wert)) as T
   if (Array.isArray(wert)) return wert.map(druckbareDaten) as T
   if (wert && typeof wert === 'object') {
     return Object.fromEntries(Object.entries(wert).map(([k, v]) => [k, druckbareDaten(v)])) as T

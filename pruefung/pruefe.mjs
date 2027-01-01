@@ -72,6 +72,7 @@ async function pruefeWerkzeug(slug, zeilen) {
   const texte = seite.locator('.tool-feld-text input, .tool-feld-langtext textarea')
   for (let i = 0; i < await texte.count(); i++) await texte.nth(i).fill(`Prüftext ${i}`)
   const stand = () => seite.$$eval('.tool-feld input, .tool-feld textarea, .tool-feld select, .tool-zeile input', l => l.map(x => x.type === 'checkbox' ? x.checked : x.value))
+  if (slug === 'elektro-regiezettel') await vorDemKauf(seite, ok)
   const vorher = JSON.stringify(await stand())
   if (bilder) { mkdirSync(bilder, { recursive: true }); await seite.screenshot({ path: `${bilder}/${slug}-rechner.png`, fullPage: true }) }
 
@@ -109,6 +110,7 @@ async function pruefeWerkzeug(slug, zeilen) {
   const pdf = readFileSync(await datei.path())
   ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 3000, `PDF kommt an (${datei.suggestedFilename()})`)
   if (bilder) await datei.saveAs(`${bilder}/${slug}.pdf`)
+  if (slug === 'elektro-regiezettel') await nachDemKauf(seite, ok, pdf.toString('latin1'), laden)
   ok(!meldungen.length, 'Keine Fehler im Browser', meldungen.join(' | '))
 
   const id = new URL(gekauft).searchParams.get('session_id')
@@ -178,4 +180,39 @@ process.exit(fehler ? 1 : 0)
 
 async function entwurf(seite, slug) {
   return seite.evaluate(s => JSON.parse(localStorage.getItem(`${s}_entwurf`) ?? localStorage.getItem('rz_entwurf')), slug)
+}
+
+/** Regiezettel: Zeiten, Unterschrift auf dem Handy, Sperre danach */
+async function vorDemKauf(seite, ok) {
+  const zeile = seite.locator('.tool-zeile:not(.tool-zeile-kopf)').first()
+  await zeile.locator('input').nth(0).fill('A. Beispiel')
+  await zeile.locator('input').nth(1).fill('07:30')
+  await zeile.locator('input').nth(2).fill('16:00')
+  await zeile.locator('input').nth(3).fill('30')
+  ok(await seite.getByText('8 h', { exact: true }).isVisible() && !await seite.getByLabel('Stundenlohn (€/h)').count(), 'Stunden werden gerechnet, Preise sind aus')
+  await seite.getByRole('button', { name: 'Material hinzufügen' }).click()
+  await seite.getByPlaceholder('NYM-J 3x1,5').fill('Beispielleitung')
+  await seite.getByRole('button', { name: 'Unterschreiben' }).first().click()
+  const flaeche = seite.locator('canvas')
+  await flaeche.scrollIntoViewIfNeeded()
+  const r = await flaeche.boundingBox()
+  await seite.mouse.move(r.x + 20, r.y + r.height / 2)
+  await seite.mouse.down()
+  for (const [x, y] of [[60, 0.2], [90, 0.8], [140, 0.3], [200, 0.7], [260, 0.4]]) await seite.mouse.move(r.x + x, r.y + r.height * y, { steps: 4 })
+  await seite.mouse.up()
+  await seite.getByRole('button', { name: 'Übernehmen' }).click()
+  ok(await seite.getByLabel('Was wurde gemacht?').isDisabled() && await zeile.locator('input').nth(1).isDisabled(), 'Nach der Unterschrift ist das Unterschriebene gesperrt')
+  await seite.reload({ waitUntil: 'networkidle' })
+  ok(await seite.getByAltText('Unterschrift Auftraggeber').isVisible() && await seite.getByPlaceholder('NYM-J 3x1,5').inputValue() === 'Beispielleitung', 'Alles bleibt nach dem Neuladen')
+}
+
+async function nachDemKauf(seite, ok, ohne, laden) {
+  ok(ohne.includes('A. Beispiel') && ohne.includes('Beispielleitung') && !/Gesamtbetrag|GESAMTBETRAG|EP netto/.test(ohne) && ohne.includes('/Subtype /Image'), 'PDF ohne Preise, mit Zeiten, Material und Unterschrift')
+  await seite.getByLabel('Preise mit auf den Zettel').check()
+  await seite.locator('.tool-zeile input[type=number]').last().fill('2.5')
+  const [d] = await Promise.all([seite.waitForEvent('download'), laden.click()])
+  const mit = readFileSync(await d.path()).toString('latin1')
+  ok(mit.includes('GESAMTBETRAG') && mit.includes('EP netto') && mit.includes('nicht die Preise'), 'PDF mit Preisen, wenn eingeschaltet, mit Hinweis zur Unterschrift')
+  if (bilder) await d.saveAs(`${bilder}/${'elektro-regiezettel'}-mit-preisen.pdf`)
+  await seite.getByLabel('Preise mit auf den Zettel').uncheck()
 }
