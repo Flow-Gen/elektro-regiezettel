@@ -6,6 +6,7 @@ import type { ComponentType, ReactNode } from 'react'
 // Getrennt geladen, damit der Browser nur das Formular des geöffneten Werkzeugs holt.
 const FORMULARE: Record<string, ComponentType<{ children?: ReactNode }>> = {
   'elektro-regiezettel': dynamic(() => import('./elektro-regiezettel/formular')),
+  'rauchmelder-wartung': dynamic(() => import('./rauchmelder-wartung/formular')),
   'muster': dynamic(() => import('./muster/formular')),
 }
 

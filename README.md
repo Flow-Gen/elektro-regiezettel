@@ -23,6 +23,14 @@ kein neues Vercel-Projekt, keine neuen Stripe-Schlüssel, keine Änderung an der
 
 Übersicht, Bezahlung, Sitemap, Links zwischen den Werkzeugen und Handy-Ansicht entstehen von selbst.
 
+## Werkzeug mit eigener Seite
+
+Passt das Standardformular nicht (z. B. Haus, Wohnungen, Melder), bringt das Werkzeug seine eigene Seite mit:
+`freischaltung: true` in der Definition, `formular.tsx` selbst geschrieben. Ein Kauf schaltet dann dauerhaft frei,
+Daten und PDF bleiben im Browser (an den Server geht nur die Kaufnummer). Beispiel: `werkzeuge/rauchmelder-wartung/`,
+die Prüfung dazu in `pruefung/rauchmelder.mjs`. Die Bezahlschranke steckt dabei im Browser und lässt sich
+von Technikkundigen umgehen; das ist der Preis dafür, dass keine Mieterdaten übertragen werden.
+
 ## Entwurf und live
 
 `status: 'entwurf'` heißt: nur in der Vercel-Vorschau sichtbar, auf flow-gen.ai gibt es die Seite nicht (404), kaufen geht auch nicht.
@@ -37,6 +45,9 @@ Stripe wird dabei ersetzt, es entsteht nie eine echte Zahlung. Braucht Playwrigh
 Mit `BILDER=<Ordner>` werden Bildschirmfotos und PDFs abgelegt.
 
 ## Bezahlung
+
+Vor dem Kauf zeigt `/api/vorschau` dasselbe PDF mit "VORSCHAU" quer darüber (`baukasten/vorschau.tsx`).
+Das Kauffenster öffnet sich nur auf Klick.
 
 Eine Zahlung gilt für einen Beleg: Die Nummer kommt aus dem Kauf, alle anderen Angaben lassen sich 48 Stunden lang korrigieren.
 

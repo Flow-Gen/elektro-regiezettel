@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { GUELTIG_STUNDEN, LANGTEXT_MAX, pfad, preis } from './format'
 import { bereinige } from './daten'
+import { Vorschau } from './vorschau'
+import { Unterschrift } from './unterschrift'
+import { Fehlt, type Luecke } from './fehlt'
 import type { Definition, Feld, ListenAbschnitt, Zeile } from './typen'
 
 type Daten = Record<string, any>
@@ -47,7 +50,8 @@ const S = {
   btnSecondary: { display: 'block', width: '100%', background: 'none', border: '1px solid #333', padding: '0.75rem', fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: '#666', cursor: 'pointer', marginTop: '0.5rem' },
   priceNote: { textAlign: 'center' as const, fontSize: '0.72rem', color: '#555', marginTop: '0.75rem', lineHeight: 1.5 },
   overlay: { position: 'fixed' as const, inset: 0, background: 'rgba(10,10,10,0.85)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' },
-  modal: { background: '#1A1A1A', border: '1px solid #333', maxWidth: 460, width: '100%', padding: '2.5rem' },
+  modal: { background: '#1A1A1A', border: '1px solid #333', maxWidth: 460, width: '100%', maxHeight: '100%', overflowY: 'auto', padding: '2rem' } as React.CSSProperties,
+  modalZu: { float: 'right', width: 44, height: 44, margin: '-1rem -1rem 0 0', background: 'none', border: 0, color: '#CCC', fontSize: '2rem', cursor: 'pointer' } as React.CSSProperties,
   modalAccent: { width: '3rem', height: '3px', background: '#F5C518', marginBottom: '1.5rem' },
   modalTitle: { fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.8rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.1, marginBottom: '0.75rem' },
   modalSub: { fontSize: '0.85rem', color: '#888', lineHeight: 1.6, marginBottom: '1.5rem' },
@@ -68,13 +72,14 @@ export function Generator({ def, children }: { def: Definition; children?: React
   const nummernFeld = def.nummer.feld
 
   const [data, setData]                       = useState<Daten>(def.startwerte)
-  const [hasUsedFree, setHasUsedFree]         = useState(false)
+  const [vorschau, setVorschau]               = useState(false)
   const [showPaywall, setShowPaywall]         = useState(false)
   const [loadingPDF, setLoadingPDF]           = useState(false)
   const [loadingCheckout, setLoadingCheckout] = useState(false)
   const [paid, setPaid]                       = useState(false)
   const [kaufId, setKaufId]                   = useState('')
   const [meldung, setMeldung]                 = useState('')
+  const [geladen, setGeladen]                 = useState(false)
 
   const neuerBeleg = (): Daten => ({
     [nummernFeld]: neueNummer(def.nummer.praefix),
@@ -94,7 +99,9 @@ export function Generator({ def, children }: { def: Definition; children?: React
     })
     const id = ausUrl || gespeichert
 
-    if (entwurf && (id || params.has('cancelled'))) setData(entwurf)
+    // Der letzte Stand kommt immer zurück, auch wenn das Handy die Seite neu geladen hat
+    if (entwurf) setData(entwurf)
+    setGeladen(true)
     if (ausUrl || params.has('cancelled')) {
       window.history.replaceState(null, '', window.location.pathname)
     }
@@ -114,7 +121,7 @@ export function Generator({ def, children }: { def: Definition; children?: React
         if (ausUrl) setMeldung(json.error)
         // Abgelaufen oder ungültig: vergessen. Bei Störungen oder ausstehender Zahlung behalten.
         if (res.status < 500 && res.status !== 402) {
-          speicher(s => { s.removeItem(KAUF); if (!ausUrl) s.removeItem(ENTWURF) })
+          speicher(s => s.removeItem(KAUF))
           setData(prev => ({ ...prev, [nummernFeld]: neueNummer(def.nummer.praefix) }))
         }
       })
@@ -122,14 +129,13 @@ export function Generator({ def, children }: { def: Definition; children?: React
   // Nur einmal beim Öffnen der Seite
   }, [])
 
+  useEffect(() => {
+    if (geladen) speicher(s => s.setItem(ENTWURF, JSON.stringify(data)))
+  }, [data, geladen])
+
   const set = useCallback((feld: string, wert: unknown) => {
     setData(prev => ({ ...prev, [feld]: wert }))
   }, [])
-
-  const handleVorschau = () => {
-    setHasUsedFree(true)
-    setTimeout(() => setShowPaywall(true), 1500)
-  }
 
   const handleCheckout = async () => {
     setLoadingCheckout(true)
@@ -190,25 +196,37 @@ export function Generator({ def, children }: { def: Definition; children?: React
   }
 
   const handleNeu = () => {
+    if (!window.confirm('Neu beginnen? Auftrag, Zeiten, Material und Unterschriften werden geleert.')) return
     speicher(s => { s.removeItem(KAUF); s.removeItem(ENTWURF) })
     setKaufId('')
     setPaid(false)
-    setHasUsedFree(false)
     setMeldung('')
     setData(prev => ({ ...prev, ...def.beiNeu, ...neuerBeleg() }))
   }
 
   const ergebnis = def.kalkulation?.(data)
+  const gesperrt = !!(def.sperre && data[def.sperre])
+  const luecken = def.fehlt?.(data) ?? []
 
   return (
     <div style={S.page}>
 
+      {vorschau && (
+        <Vorschau
+          adresse={`${PFAD}/api/vorschau`} daten={data} titel={def.texte.fertig} knopf={`PDF kaufen — ${PREIS}`}
+          schliessen={() => setVorschau(false)}
+          kaufen={() => { setVorschau(false); setShowPaywall(true) }}
+        />
+      )}
+
       {showPaywall && (
         <div style={S.overlay} onClick={() => setShowPaywall(false)}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
+          <div style={S.modal} role="dialog" aria-modal="true" aria-label="PDF kaufen" onClick={e => e.stopPropagation()}>
+            <button type="button" aria-label="Schließen" style={S.modalZu} onClick={() => setShowPaywall(false)}>×</button>
             <div style={S.modalAccent} />
             <div style={S.modalTitle}><Zeilen texte={def.kauf.titel} /></div>
             <div style={S.modalSub}>{def.kauf.text}</div>
+            {luecken.length > 0 && <p style={{ ...S.modalSub, color: '#F5C518' }}>Noch nicht ausgefüllt: {luecken.map(l => l.text).join(', ')}.</p>}
             <ul style={S.checkList}>
               {def.kauf.punkte.map((item, i) => (
                 <li key={i} style={S.checkItem}>
@@ -255,18 +273,30 @@ export function Generator({ def, children }: { def: Definition; children?: React
       <div style={S.main}>
         <div className="tool-spalten">
           <div>
-            {def.abschnitte.map(a => (
-              <div key={a.titel} style={S.section}>
-                <div style={S.sectionHead}>{a.titel}<div style={S.sectionLine} /></div>
-                {'liste' in a
-                  ? <Liste abschnitt={a} zeilen={data[a.liste]} setze={z => set(a.liste, z)} />
-                  : (
-                    <div className={`tool-felder tool-felder-${a.spalten}`}>
-                      {a.felder.map(f => <Eingabe key={f.feld} feld={f} wert={data[f.feld]} setze={v => set(f.feld, v)} />)}
-                    </div>
-                  )}
-              </div>
-            ))}
+            {def.abschnitte.filter(a => !a.nurWenn || data[a.nurWenn]).map(a => {
+              const zu = gesperrt && !!a.gesperrt
+              return (
+                <div key={a.titel} style={S.section}>
+                  <div style={S.sectionHead}>{a.titel}<div style={S.sectionLine} /></div>
+                  {'liste' in a
+                    ? <Liste abschnitt={a} daten={data} gesperrt={zu} zeilen={data[a.liste]} setze={z => set(a.liste, z)} />
+                    : (
+                      <fieldset className="tool-sperre" disabled={zu}>
+                        <div className={`tool-felder tool-felder-${a.spalten}`}>
+                          {a.felder.map(f => (
+                            <Eingabe key={f.feld} feld={f} wert={data[f.feld]} fehlt={f.feld === def.sperre ? luecken : undefined}
+                              setze={v => {
+                                set(f.feld, v)
+                                if (f.datumFeld) set(f.datumFeld, v ? heute() : '')
+                              }} />
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+                </div>
+              )
+            })}
+            {gesperrt && <p role="status">Unterschrieben: Die unterschriebenen Angaben sind gesperrt. Zum Ändern die Unterschrift löschen und neu unterschreiben lassen.</p>}
           </div>
 
           <div>
@@ -287,6 +317,8 @@ export function Generator({ def, children }: { def: Definition; children?: React
                 </>
               )}
 
+              <Fehlt luecken={luecken} titel="Noch nicht ausgefüllt:" />
+
               {paid ? (
                 <>
                   <button style={S.btnPrimary} onClick={handlePDFDownload} disabled={loadingPDF}>
@@ -301,20 +333,14 @@ export function Generator({ def, children }: { def: Definition; children?: React
                 </>
               ) : (
                 <>
-                  <button style={S.btnPrimary} onClick={handleVorschau}>
-                    {hasUsedFree ? `PDF kaufen — ${PREIS}` : 'Kostenlose Vorschau'}
+                  <button style={S.btnPrimary} onClick={() => setVorschau(true)}>
+                    Kostenlose Vorschau
                   </button>
-                  {!hasUsedFree && (
-                    <button style={S.btnSecondary} onClick={() => setShowPaywall(true)}>
-                      PDF kaufen — {PREIS}
-                    </button>
-                  )}
-                  <p style={S.priceNote}>
-                    {hasUsedFree
-                      ? `${def.texte.fertig} — PDF für ${PREIS} freischalten`
-                      : `Vorschau kostenlos · PDF-Export für ${PREIS}, einmalig, kein Abo`
-                    }
-                  </p>
+                  <button style={{ ...S.btnSecondary, color: '#BBB' }} onClick={() => setShowPaywall(true)}>
+                    PDF kaufen — {PREIS}
+                  </button>
+                  <p style={S.priceNote}>Vorschau kostenlos · PDF-Export für {PREIS}, einmalig, kein Abo</p>
+                  <button style={S.btnSecondary} onClick={handleNeu}>{def.texte.neu}</button>
                 </>
               )}
               {meldung && (
@@ -335,12 +361,15 @@ function Zeilen({ texte }: { texte: string[] }) {
 }
 
 /** Ein Formularfeld. Aussehen und Handy-Ansicht stehen in baukasten.css. */
-function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: unknown) => void }) {
+function Eingabe({ feld: f, wert, setze, fehlt }: { feld: Feld; wert: any; setze: (v: unknown) => void; fehlt?: Luecke[] }) {
   const id = useId()
   const text = { id, value: wert, placeholder: f.platzhalter, onChange: (e: { target: { value: string } }) => setze(e.target.value) }
   const art = f.typ ?? 'text'
+  if (art === 'unterschrift') {
+    return <div className="tool-breit" data-feld={f.feld}><Unterschrift titel={f.label} wert={wert} setze={setze} fehlt={fehlt} /></div>
+  }
   return (
-    <div className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
+    <div data-feld={f.feld} className={`tool-feld tool-feld-${art}${f.breit || art === 'langtext' || art === 'haken' ? ' tool-breit' : ''}`}>
       <label htmlFor={id}>{f.label}{f.hinweis && <small>{f.hinweis}</small>}</label>
       {art === 'text' && <input {...text} />}
       {art === 'datum' && <input type="date" {...text} />}
@@ -356,30 +385,31 @@ function Eingabe({ feld: f, wert, setze }: { feld: Feld; wert: any; setze: (v: u
 }
 
 /** Tabelle mit beliebig vielen Zeilen. Auf dem Handy wird jede Zeile zu einer kleinen Karte. */
-function Liste({ abschnitt: a, zeilen, setze }: { abschnitt: ListenAbschnitt; zeilen: Zeile[]; setze: (z: Zeile[]) => void }) {
-  const raster = { '--spalten': [...a.spalten.map(s => s.breite), '36px'].join(' ') } as React.CSSProperties
+function Liste({ abschnitt: a, daten, gesperrt, zeilen, setze }: { abschnitt: ListenAbschnitt; daten: Daten; gesperrt: boolean; zeilen: Zeile[]; setze: (z: Zeile[]) => void }) {
+  const spalten = a.spalten.filter(s => !s.nurWenn || daten[s.nurWenn])
+  const raster = { '--spalten': [...spalten.map(s => s.breite), '36px'].join(' ') } as React.CSSProperties
   const aendere = (id: string, feld: string, wert: string | number) =>
     setze(zeilen.map(z => (z.id === id ? { ...z, [feld]: wert } : z)))
   return (
-    <div style={S.tableWrap}>
+    <div style={S.tableWrap} data-feld={a.liste}>
       <div className="tool-zeile tool-zeile-kopf" style={raster}>
-        {a.spalten.map(s => <span key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>{s.titel}</span>)}
+        {spalten.map(s => <span key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>{s.titel}</span>)}
         <span />
       </div>
       {zeilen.map((z, i) => (
         <div key={z.id} className="tool-zeile" style={raster}>
-          {a.spalten.map(s => (
-            <label key={s.feld} className={s.typ === 'zahl' ? 'rechts' : undefined}>
+          {spalten.map(s => (
+            <label key={s.feld} className={s.typ === 'zahl' ? 'rechts' : s.typ}>
               <span>{s.titel}</span>
               {s.typ === 'zahl'
-                ? <input type="number" inputMode="decimal" step={s.schritt} value={z[s.feld]} onChange={e => aendere(z.id, s.feld, parseFloat(e.target.value) || 0)} />
-                : <input value={z[s.feld]} placeholder={s.platzhalter} onChange={e => aendere(z.id, s.feld, e.target.value)} />}
+                ? <input type="number" inputMode="decimal" step={s.schritt} value={z[s.feld]} disabled={gesperrt && !s.nurWenn} onChange={e => aendere(z.id, s.feld, parseFloat(e.target.value) || 0)} />
+                : <input type={s.typ === 'zeit' ? 'time' : 'text'} value={z[s.feld]} placeholder={s.platzhalter} disabled={gesperrt && !s.nurWenn} onChange={e => aendere(z.id, s.feld, e.target.value)} />}
             </label>
           ))}
-          <button type="button" aria-label={`Zeile ${i + 1} entfernen`} onClick={() => setze(zeilen.filter(x => x.id !== z.id))}>×</button>
+          <button type="button" aria-label={`Zeile ${i + 1} entfernen`} disabled={gesperrt} onClick={() => setze(zeilen.filter(x => x.id !== z.id))}>×</button>
         </div>
       ))}
-      <button style={S.addBtn} onClick={() => setze([...zeilen, { id: Date.now().toString(), ...a.neueZeile } as Zeile])}>+ {a.hinzufuegen}</button>
+      {!gesperrt && <button style={S.addBtn} onClick={() => setze([...zeilen, { id: Date.now().toString(), ...a.neueZeile } as Zeile])}>+ {a.hinzufuegen}</button>}
     </div>
   )
 }

@@ -53,7 +53,7 @@ export const definition: Definition<MusterDaten> = {
     text: `Einmalig ${PREIS_TEXT}, kein Abo.`,
     punkte: ['DIN A4, sofort versendbar', `${GUELTIG_STUNDEN} Stunden lang herunterladbar und korrigierbar`],
   },
-  texte: { kasten: 'Summe', fertig: 'Muster ist fertig', neu: 'Neues Muster beginnen' },
+  texte: { kasten: 'Summe', fertig: 'Dein Muster', neu: 'Neues Muster beginnen' },
   startwerte: {
     firmaName: '', firmaOrt: '', kundeName: '', nummer: '', datum: '',
     art: 'Reparatur', bemerkung: '', geprueft: false, mwst: 19,

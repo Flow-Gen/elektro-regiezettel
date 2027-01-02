@@ -16,9 +16,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ wer
   const w = findeWerkzeug((await params).werkzeug)
   if (!w) return NextResponse.json({ error: 'Dieses Werkzeug gibt es nicht.' }, { status: 404 })
   try {
-    const body = await req.json().catch(() => null)
-    const daten = bereinige(w, body?.formData)
-    if (!daten) return NextResponse.json({ error: 'Die Eingaben sind unvollständig.' }, { status: 400 })
+    // Bei einer Freischaltung schickt der Browser keine Daten mit
+    let metadata: Record<string, string> = { niche_id: w.slug }
+    if (!w.freischaltung) {
+      const body = await req.json().catch(() => null)
+      const daten: any = bereinige(w, body?.formData)
+      if (!daten) return NextResponse.json({ error: 'Die Eingaben sind unvollständig.' }, { status: 400 })
+      metadata = { ...metadata, firma: daten.firmaName ?? '', auftragNr: daten[w.nummer.feld] }
+    }
 
     const origin = req.headers.get('origin') ?? ''
     const start = (ERLAUBT.some(r => r.test(origin)) ? origin : BASIS) + pfad(w)
@@ -39,11 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ wer
       cancel_url: `${start}?cancelled=true`,
       locale: 'de',
       payment_method_types: ['card', 'paypal', 'klarna'],
-      metadata: {
-        niche_id: w.slug,
-        firma: daten.firmaName ?? '',
-        auftragNr: daten[w.nummer.feld],
-      },
+      metadata,
     })
 
     if (!session.url) throw new Error('Keine Checkout-URL erhalten')

@@ -27,8 +27,8 @@ export function bereinige<D extends object>(w: Definition<D>, roh: unknown): D |
     const feld = felder.get(name)
     if (Array.isArray(start)) {
       const muster = zeilen.get(name)
-      if (!muster || !Array.isArray(wert) || wert.length > 200) return null
-      d[name] = wert.map((z: any, i: number) => ({
+      if (!muster || (wert !== undefined && !Array.isArray(wert)) || (wert as unknown[] | undefined)?.length! > 200) return null
+      d[name] = ((wert as unknown[]) ?? []).map((z: any, i: number) => ({
         id: text(z?.id) || String(i),
         ...Object.fromEntries(Object.entries(muster).map(([k, m]) => [k, gleicheArt(m, z?.[k])])),
       }))
@@ -37,6 +37,8 @@ export function bereinige<D extends object>(w: Definition<D>, roh: unknown): D |
     } else if (feld?.typ === 'datum') {
       const t = text(wert)
       d[name] = /^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(Date.parse(t)) ? t : ''
+    } else if (feld?.typ === 'unterschrift') {
+      d[name] = typeof wert === 'string' && wert.length < 300_000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(wert) ? wert : ''
     } else if (feld?.typ === 'auswahl') {
       d[name] = feld.optionen?.includes(wert as string) ? wert : start
     } else {

@@ -35,7 +35,7 @@ export const seite: Ratgeber = {
     <p>Bei einer Wallbox bringt ein kleiner Prozentsatz schon einen ordentlichen Betrag. Bei Dübeln, Klemmen und Schrauben deckt auch ein hoher Satz kaum den Aufwand. Viele Betriebe staffeln deshalb nach Einkaufspreis. Für Kleinmaterial kannst du eine Pauschale vereinbaren, statt jede Klemme aufzuschreiben.</p>
     <h2>Muss der Kunde den Aufschlag sehen?</h2>
     <p>Üblich ist, auf der Rechnung den Verkaufspreis zu nennen, nicht den Einkaufspreis und den Aufschlag. Anders ist es, wenn du Abrechnung zum Einkaufspreis oder zum Nachweis vereinbart hast. Dann hältst du dich daran.</p>
-    <p>Gut zu wissen: Der Generator weist den Aufschlag im PDF in Prozent aus. Möchtest du das nicht, setz den Haken bei „Material-Aufschlag im PDF nicht zeigen“. Dann stehen dort gleich deine Verkaufspreise.</p>
+    <p>Gut zu wissen: Mit eingeschalteten Preisen weist der Generator den Aufschlag im PDF in Prozent aus. Möchtest du das nicht, setz den Haken bei „Material-Aufschlag im PDF nicht zeigen“. Dann stehen dort gleich deine Verkaufspreise.</p>
     <p>Trenn in der Rechnung Material und Arbeitskosten. Privatkunden können 20 Prozent der Arbeits- und Fahrtkosten von der Steuer abziehen, höchstens 1.200 € im Jahr. Für Material gilt das nicht.</p>
     <h2>Bei öffentlichen Aufträgen aufpassen</h2>
     <p>Gemeinkosten nach Belieben zwischen Lohn und Material zu verschieben, ist bei öffentlichen Ausschreibungen nicht erlaubt. Dort muss jede Position zu deiner Kalkulation passen.</p>

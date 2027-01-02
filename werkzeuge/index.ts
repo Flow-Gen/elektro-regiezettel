@@ -1,9 +1,10 @@
 import type { Werkzeug } from '../baukasten/typen'
 import { werkzeug as elektroRegiezettel } from './elektro-regiezettel'
 import { werkzeug as muster } from './muster'
+import { werkzeug as rauchmelder } from './rauchmelder-wartung'
 
 /** Neues Werkzeug: Ordner anlegen, hier und in formulare.tsx eintragen. Anleitung: README.md */
-const ALLE: Werkzeug[] = [elektroRegiezettel, muster]
+const ALLE: Werkzeug[] = [elektroRegiezettel, rauchmelder, muster]
 
 // Entwürfe zeigen wir nur, wenn sicher ist, dass wir nicht auf flow-gen.ai sind. Im Zweifel bleiben sie verborgen.
 const ENTWUERFE_ZEIGEN =

@@ -11,12 +11,14 @@ export interface Feld {
   feld: string
   label: string
   /** Ohne Angabe ein einzeiliger Text */
-  typ?: 'text' | 'langtext' | 'zahl' | 'datum' | 'auswahl' | 'haken'
+  typ?: 'text' | 'langtext' | 'zahl' | 'datum' | 'auswahl' | 'haken' | 'unterschrift'
   platzhalter?: string
   /** Schrittweite bei Zahlen */
   schritt?: number
   /** Kleiner Hinweis unter einem Haken */
   hinweis?: string
+  /** Bei typ "unterschrift": in dieses Feld kommt beim Unterschreiben das Datum */
+  datumFeld?: string
   /** Möglichkeiten bei typ "auswahl" */
   optionen?: string[]
   /** Über die ganze Breite */
@@ -25,6 +27,10 @@ export interface Feld {
 
 export interface FeldAbschnitt {
   titel: string
+  /** Nur zeigen, wenn dieser Haken gesetzt ist */
+  nurWenn?: string
+  /** Nach der Unterschrift (Definition.sperre) nicht mehr änderbar */
+  gesperrt?: boolean
   /** Felder nebeneinander am Rechner. Auf dem Handy rücken sie von selbst untereinander. */
   spalten: 1 | 2 | 3 | 4
   felder: Feld[]
@@ -33,7 +39,9 @@ export interface FeldAbschnitt {
 export interface Spalte {
   feld: string
   titel: string
-  typ?: 'text' | 'zahl'
+  typ?: 'text' | 'zahl' | 'zeit'
+  /** Nur zeigen, wenn dieser Haken gesetzt ist. Solche Spalten (z. B. Preise) bleiben auch nach der Unterschrift änderbar. */
+  nurWenn?: string
   /** Breite am Rechner, z. B. "1fr" oder "80px". Die erste Spalte steht auf dem Handy in einer eigenen Zeile. */
   breite: string
   platzhalter?: string
@@ -42,6 +50,8 @@ export interface Spalte {
 
 export interface ListenAbschnitt {
   titel: string
+  nurWenn?: string
+  gesperrt?: boolean
   /** Name der Liste in den Formulardaten */
   liste: string
   spalten: Spalte[]
@@ -55,7 +65,8 @@ export interface Kalkulation {
   gesamt: [label: string, wert: string]
 }
 
-export interface Definition<D extends object = any> {
+/** Was jedes Werkzeug braucht, egal wie seine Seite aussieht. */
+export interface Grunddaten {
   /** Letzter Teil der Adresse: flow-gen.ai/handwerk/<slug>. Nach dem Start nicht mehr ändern. */
   slug: string
   /** "entwurf" ist nur in der Vorschau sichtbar, nie auf flow-gen.ai. Erst nach Freigabe auf "live" stellen. */
@@ -66,14 +77,6 @@ export interface Definition<D extends object = any> {
   produktname: string
   /** Name für Links, z. B. "Regiezettel-Generator" */
   kurzname: string
-  /** Anfang des Dateinamens, z. B. "Regiezettel" */
-  dateiname: string
-  /** Belegnummer: eine Zahlung gilt für eine Nummer. */
-  nummer: { feld: keyof D & string; praefix: string }
-  /** Dieses Feld startet mit dem heutigen Datum. */
-  datumHeute?: keyof D & string
-  /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */
-  speicher?: string
   suche: {
     titel: string
     beschreibung: string
@@ -83,12 +86,37 @@ export interface Definition<D extends object = any> {
     teilen: string
     schema: string
   }
+}
+
+/**
+ * Werkzeug mit eigener Seite, z. B. mit verschachtelten Listen. Ein Kauf schaltet es dauerhaft frei.
+ * Die Daten und das PDF bleiben im Browser, an den Server geht nur die Kaufnummer.
+ */
+export interface Freischalt extends Grunddaten {
+  freischaltung: true
+}
+
+/** Werkzeug mit dem Standardformular: ein Kauf gilt für einen Beleg. */
+export interface Definition<D extends object = any> extends Grunddaten {
+  freischaltung?: false
+  /** Anfang des Dateinamens, z. B. "Regiezettel" */
+  dateiname: string
+  /** Belegnummer: eine Zahlung gilt für eine Nummer. */
+  nummer: { feld: keyof D & string; praefix: string }
+  /** Ist dieses Unterschriftsfeld ausgefüllt, sind alle Abschnitte mit gesperrt: true zu. */
+  sperre?: keyof D & string
+  /** Wichtige Angaben, die noch fehlen. Wird vor dem Kauf und vor der Unterschrift (sperre) angezeigt. */
+  fehlt?: (daten: D) => { ziel: string; text: string }[]
+  /** Dieses Feld startet mit dem heutigen Datum. */
+  datumHeute?: keyof D & string
+  /** Name der Zwischenspeicher im Browser. Ohne Angabe der slug. */
+  speicher?: string
   kopf: { symbol: string; zeile: string; titel: string[]; text: string; merkmale: string[] }
   kauf: { titel: string[]; text: string; punkte: string[] }
   texte: {
     /** Überschrift über dem dunklen Kasten */
     kasten: string
-    /** Hinweis nach der Vorschau, z. B. "Kalkulation ist fertig" */
+    /** Überschrift der Vorschau, z. B. "Dein Regiezettel" */
     fertig: string
     /** z. B. "Neuen Regiezettel beginnen" */
     neu: string
@@ -131,9 +159,13 @@ export interface RatgeberBereich {
   seiten: Ratgeber[]
 }
 
-export interface Werkzeug<D extends object = any> extends Definition<D> {
-  pdf: (daten: D) => ArrayBuffer
+type Zusatz = {
   ratgeber?: RatgeberBereich
   /** Kostenlose PDF-Dateien, erreichbar unter <Adresse des Werkzeugs>/<Dateiname>.pdf */
   downloads?: Record<string, () => ArrayBuffer>
 }
+export type BelegWerkzeug<D extends object = any> = Definition<D> & Zusatz & {
+  /** Mit vorschau kommt quer "VORSCHAU" auf jede Seite (an Beleg.fertig weitergeben). */
+  pdf: (daten: D, vorschau?: boolean) => ArrayBuffer
+}
+export type Werkzeug<D extends object = any> = BelegWerkzeug<D> | (Freischalt & Zusatz)

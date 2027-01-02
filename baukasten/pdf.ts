@@ -16,30 +16,34 @@ export class Beleg {
   doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   private y = 40
 
-  constructor(k: { firma: string; anschrift: string[]; titel: string; nummer: string; datum: string }) {
+  constructor(k: { firma: string; anschrift: string[]; titel: string; nummer?: string; datum: string; logo?: string }) {
     const { doc } = this
-    const hintergrund = () => {
-      doc.setFillColor(245, 240, 232)
-      doc.rect(0, 0, W, H, 'F')
-    }
-    hintergrund()
-    doc.internal.events.subscribe('addPage', hintergrund)
-
     doc.setFillColor(...DUNKEL)
     doc.rect(0, 0, W, 28, 'F')
     doc.setFillColor(...GELB)
     doc.rect(0, 28, W, 2, 'F')
 
+    let x = RAND
+    if (k.logo) {
+      // Weißes Feld, damit auch dunkle Logos auf dem dunklen Kopf lesbar sind
+      const { width, height } = doc.getImageProperties(k.logo)
+      const f = Math.min(28 / width, 18 / height)
+      doc.setFillColor(255, 255, 255)
+      doc.rect(RAND, 4, width * f + 2, 20, 'F')
+      doc.addImage(k.logo, RAND + 1, 4 + (20 - height * f) / 2, width * f, height * f)
+      x += width * f + 6
+    }
+    const platz = 136 - x
     const firma = k.firma || 'Ihre Firma'
     this.schrift(14, GELB, true)
-    this.passend(firma, 14, 118)
-    doc.text(firma, RAND, 12)
+    this.passend(firma, 14, platz)
+    doc.text(firma, x, 12)
     this.schrift(8, 215)
-    doc.text(k.anschrift.filter(Boolean).join('  ·  '), RAND, 20, { maxWidth: 118 })
+    doc.text(k.anschrift.filter(Boolean).join('  ·  '), x, 20, { maxWidth: platz })
     this.schrift(14, 255, true)
     doc.text(k.titel.toUpperCase(), W - RAND, 12, { align: 'right' })
     this.schrift(9, 255)
-    doc.text(`Nr. ${k.nummer}`, W - RAND, 18.5, { align: 'right' })
+    if (k.nummer) doc.text(`Nr. ${k.nummer}`, W - RAND, 18.5, { align: 'right' })
     doc.text(`Datum: ${k.datum ? k.datum.split('-').reverse().join('.') : heuteText()}`, W - RAND, 24, { align: 'right' })
   }
 
@@ -162,32 +166,52 @@ export class Beleg {
     doc.text(gesamt[0].toUpperCase(), W / 2 + 3, this.y + 7)
     doc.setTextColor(255)
     doc.text(gesamt[1], W - RAND - 3, this.y + 7, { align: 'right' })
-    this.y += 11
+    this.y += 18
     return this
   }
 
   /** Zwei Linien zum Unterschreiben nebeneinander */
-  unterschriften(links: string, rechts: string) {
-    this.platz(25)
+  unterschriften(links: string, rechts: string, bilder: (string | undefined)[] = []) {
+    this.platz(30)
     this.y += 21
     this.doc.setDrawColor(90)
     this.doc.setLineWidth(0.3)
     this.schrift(8, 80)
     for (const [x, name] of [[RAND, links], [W - RAND - 80, rechts]] as const) {
+      const bild = bilder[x === RAND ? 0 : 1]
+      if (bild) {
+        // Seitenverhältnis behalten, höchstens 70 x 18 mm, unten auf der Linie
+        const { width, height } = this.doc.getImageProperties(bild)
+        const f = Math.min(70 / width, 18 / height)
+        this.doc.addImage(bild, x, this.y - 1 - height * f, width * f, height * f)
+      }
       this.doc.line(x, this.y, x + 80, this.y)
-      this.doc.text(name, x, this.y + 4)
+      this.doc.text(name, x, this.y + 4, { maxWidth: 80 })
     }
     this.y += 12
     return this
   }
 
+  /** Quer über die Seite, damit die Vorschau nicht als fertiger Beleg taugt */
+  private wasserzeichen() {
+    const doc = this.doc as any
+    doc.saveGraphicsState()
+    doc.setGState(new doc.GState({ opacity: 0.16 }))
+    this.schrift(64, DUNKEL, true)
+    for (const y of [110, 190, 270]) doc.text('VORSCHAU', 45, y, { angle: 30 })
+    doc.restoreGraphicsState()
+  }
+
   /** Fußzeilen schreiben und fertiges PDF zurückgeben */
-  fertig(adresse: string): ArrayBuffer {
+  fertig(adresse: string, hinweis?: string, vorschau = false): ArrayBuffer {
     const { doc } = this
     const seiten = doc.getNumberOfPages()
     this.schrift(7, 130)
     for (let i = 1; i <= seiten; i++) {
       doc.setPage(i)
+      if (vorschau) this.wasserzeichen()
+      this.schrift(7, 130)
+      if (hinweis) doc.text(hinweis, RAND, 285.5)
       doc.text(`Erstellt mit flow-gen.ai${adresse}`, RAND, 290)
       doc.text(seiten > 1 ? `Seite ${i} von ${seiten}  ·  ${heuteText()}` : heuteText(), W - RAND, 290, { align: 'right' })
     }
@@ -224,7 +248,8 @@ function druckbar(text: string) {
 
 /** Wendet druckbar auf alle Texte an, auch in Tabellenzeilen. */
 export function druckbareDaten<T>(wert: T): T {
-  if (typeof wert === 'string') return druckbar(wert) as T
+  // Bilder (Unterschriften) bleiben, wie sie sind
+  if (typeof wert === 'string') return (wert.startsWith('data:image/') ? wert : druckbar(wert)) as T
   if (Array.isArray(wert)) return wert.map(druckbareDaten) as T
   if (wert && typeof wert === 'object') {
     return Object.fromEntries(Object.entries(wert).map(([k, v]) => [k, druckbareDaten(v)])) as T

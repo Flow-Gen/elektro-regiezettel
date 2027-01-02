@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { createHmac } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { pruefeRauchmelder } from './rauchmelder.mjs'
 
 const wurzel = fileURLToPath(new URL('..', import.meta.url))
 const bilder = process.env.BILDER
@@ -40,10 +41,19 @@ const register = readFileSync(`${wurzel}werkzeuge/formulare.tsx`, 'utf8')
 const slugs = [...register.matchAll(/^ {2}'([a-z0-9-]+)': dynamic/gm)].map(m => m[1])
 const zentral = await (await hol('/handwerk/sitemap.xml')).text()
 
-async function pruefeWerkzeug(slug) {
-  const zeilen = [`\n${slug}`]
+const EIGENE = { 'rauchmelder-wartung': pruefeRauchmelder }
+
+async function pruefeWerkzeug(slug, zeilen) {
   const ok = pruefer(zeilen)
   const P = `/handwerk/${slug}`
+  const live = /status: 'live'/.test(readFileSync(`${wurzel}werkzeuge/${slug}/definition.ts`, 'utf8'))
+  const imRegister = () => ok(zentral.includes(`<loc>https://flow-gen.ai${P}</loc>`) === live, live ? 'Steht in der zentralen Sitemap' : 'Entwurf, steht nicht in der zentralen Sitemap')
+  // Werkzeuge mit eigener Seite bringen ihre eigene Prüfung mit
+  if (slug in EIGENE) {
+    await EIGENE[slug]({ U, browser, hol, ok, bilder, slug })
+    imRegister()
+    return
+  }
   const kontext = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })
   // Schriften und andere fremde Dateien braucht die Prüfung nicht
   await kontext.route(u => u.hostname !== 'localhost', r => r.abort())
@@ -62,10 +72,32 @@ async function pruefeWerkzeug(slug) {
   const texte = seite.locator('.tool-feld-text input, .tool-feld-langtext textarea')
   for (let i = 0; i < await texte.count(); i++) await texte.nth(i).fill(`Prüftext ${i}`)
   const stand = () => seite.$$eval('.tool-feld input, .tool-feld textarea, .tool-feld select, .tool-zeile input', l => l.map(x => x.type === 'checkbox' ? x.checked : x.value))
+  if (slug === 'elektro-regiezettel') await vorDemKauf(seite, ok)
   const vorher = JSON.stringify(await stand())
   if (bilder) { mkdirSync(bilder, { recursive: true }); await seite.screenshot({ path: `${bilder}/${slug}-rechner.png`, fullPage: true }) }
 
+  // Vorschau am Handy: Blatt ist zu sehen, kein Kauffenster davor, Schließen führt zurück
+  await seite.setViewportSize({ width: 360, height: 740 })
+  const vorschau = seite.getByRole('dialog', { name: 'Vorschau' })
   await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.locator('canvas').first().waitFor()
+  await seite.waitForTimeout(2000)
+  ok(await seite.getByRole('dialog').count() === 1 && await vorschau.locator('canvas').first().isVisible(), 'Vorschau zeigt das Blatt, kein Kauffenster von selbst')
+  if (bilder) { mkdirSync(bilder, { recursive: true }); await seite.screenshot({ path: `${bilder}/${slug}-vorschau.png` }) }
+  await vorschau.getByRole('button', { name: /Schließen/ }).click()
+  await vorschau.waitFor({ state: 'detached' })
+  ok(seite.url() === U + P, 'Vorschau lässt sich schließen')
+  await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.waitFor()
+  await seite.goBack()
+  await vorschau.waitFor({ state: 'detached' })
+  ok(seite.url() === U + P, 'Zurück-Taste schließt die Vorschau')
+  await seite.getByRole('button', { name: /^PDF kaufen/ }).click()
+  const fenster = seite.getByRole('dialog', { name: 'PDF kaufen' })
+  await fenster.getByRole('button', { name: 'Schließen' }).click()
+  ok(await fenster.count() === 0, 'Kauffenster nur auf Klick und schließbar')
+  await seite.getByRole('button', { name: 'Kostenlose Vorschau' }).click()
+  await vorschau.getByRole('button', { name: /^PDF kaufen/ }).click()
   const kaufen = seite.getByRole('button', { name: /Jetzt kaufen/ })
   await kaufen.waitFor()
   const preis = (await seite.content()).match(/(\d+,\d\d) €/)[1]
@@ -78,10 +110,11 @@ async function pruefeWerkzeug(slug) {
   const pdf = readFileSync(await datei.path())
   ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 3000, `PDF kommt an (${datei.suggestedFilename()})`)
   if (bilder) await datei.saveAs(`${bilder}/${slug}.pdf`)
+  if (slug === 'elektro-regiezettel') await nachDemKauf(seite, ok, pdf.toString('latin1'), laden)
   ok(!meldungen.length, 'Keine Fehler im Browser', meldungen.join(' | '))
 
   const id = new URL(gekauft).searchParams.get('session_id')
-  const fremd = slugs.find(s => s !== slug)
+  const fremd = slugs.find(s => s !== slug && !(s in EIGENE))
   if (fremd) ok((await hol(`/handwerk/${fremd}/api/kauf?session_id=${id}`)).status === 404, `Kauf gilt nicht für ${fremd}`)
   for (const [fall, status] of [['unbezahlt', 402], ['erstattet', 403], ['abgelaufen', 410]]) {
     const r = await hol(`${P}/api/pdf`, {
@@ -112,18 +145,16 @@ async function pruefeWerkzeug(slug) {
   ok(klein === 0, 'Felder am Handy groß genug (iPhone zoomt nicht)')
   if (bilder) await h.screenshot({ path: `${bilder}/${slug}-handy.png`, fullPage: true })
 
-  const quelle = readFileSync(`${wurzel}werkzeuge/${slug}/definition.ts`, 'utf8')
-  const live = /status: 'live'/.test(quelle)
-  ok(zentral.includes(`<loc>https://flow-gen.ai${P}</loc>`) === live, live ? 'Steht in der zentralen Sitemap' : 'Entwurf, steht nicht in der zentralen Sitemap')
+  imRegister()
   await kontext.close(); await handy.close()
-  return zeilen
 }
 
 // Drei Werkzeuge gleichzeitig. Ein Abbruch bei einem hält die anderen nicht auf.
 const offen = [...slugs]
 await Promise.all([1, 2, 3].map(async () => {
   for (let slug; (slug = offen.shift());) {
-    const zeilen = await pruefeWerkzeug(slug).catch(e => { fehler++; return [`\n${slug}`, `FEHLER abgebrochen: ${e.message}`] })
+    const zeilen = [`\n${slug}`]
+    await pruefeWerkzeug(slug, zeilen).catch(e => { fehler++; zeilen.push(`FEHLER abgebrochen: ${e.message}`) })
     console.log(zeilen.join('\n'))
   }
 }))
@@ -149,4 +180,50 @@ process.exit(fehler ? 1 : 0)
 
 async function entwurf(seite, slug) {
   return seite.evaluate(s => JSON.parse(localStorage.getItem(`${s}_entwurf`) ?? localStorage.getItem('rz_entwurf')), slug)
+}
+
+/** Regiezettel: Zeiten, Unterschrift auf dem Handy, Sperre danach */
+async function vorDemKauf(seite, ok) {
+  const zeile = seite.locator('.tool-zeile:not(.tool-zeile-kopf)').first()
+  await zeile.locator('input').nth(0).fill('A. Beispiel')
+  await zeile.locator('input').nth(1).fill('07:30')
+  await zeile.locator('input').nth(2).fill('16:00')
+  await zeile.locator('input').nth(3).fill('30')
+  ok(await seite.getByText('8 h', { exact: true }).isVisible() && !await seite.getByLabel('Stundenlohn (€/h)').count(), 'Stunden werden gerechnet, Preise sind aus')
+  await seite.getByRole('button', { name: 'Material hinzufügen' }).click()
+  await seite.getByPlaceholder('NYM-J 3x1,5').fill('Beispielleitung')
+  const name = seite.getByLabel('Name / Firma')
+  const vorher = await name.inputValue()
+  await name.fill('')
+  await seite.getByRole('button', { name: 'Unterschreiben' }).first().click()
+  const warnung = seite.locator('.unterschrift .tool-fehlt')
+  ok(await warnung.isVisible() && !await seite.locator('canvas').count(), 'Fehlende Angaben werden vor der Unterschrift gemeldet')
+  await warnung.getByRole('link', { name: /^Auftraggeber/ }).click()
+  ok(await name.evaluate(x => x === document.activeElement), 'Sprung zum fehlenden Feld')
+  await name.fill(vorher)
+  await seite.getByRole('button', { name: 'Unterschreiben' }).first().click()
+  await seite.getByRole('button', { name: 'Übernehmen' }).click()
+  ok(await seite.locator('canvas').isVisible(), 'Leeres Feld zählt nicht als Unterschrift')
+  const flaeche = seite.locator('canvas')
+  await flaeche.scrollIntoViewIfNeeded()
+  const r = await flaeche.boundingBox()
+  await seite.mouse.move(r.x + 20, r.y + r.height / 2)
+  await seite.mouse.down()
+  for (const [x, y] of [[60, 0.2], [90, 0.8], [140, 0.3], [200, 0.7], [260, 0.4]]) await seite.mouse.move(r.x + x, r.y + r.height * y, { steps: 4 })
+  await seite.mouse.up()
+  await seite.getByRole('button', { name: 'Übernehmen' }).click()
+  ok(await seite.getByLabel('Was wurde gemacht?').isDisabled() && await zeile.locator('input').nth(1).isDisabled(), 'Nach der Unterschrift ist das Unterschriebene gesperrt')
+  await seite.reload({ waitUntil: 'networkidle' })
+  ok(await seite.getByAltText('Unterschrift Auftraggeber').isVisible() && await seite.getByPlaceholder('NYM-J 3x1,5').inputValue() === 'Beispielleitung', 'Alles bleibt nach dem Neuladen')
+}
+
+async function nachDemKauf(seite, ok, ohne, laden) {
+  ok(/\d{4}  .  /.test(ohne) && !ohne.includes("0 km") && ohne.includes('A. Beispiel') && ohne.includes('Beispielleitung') && !/Gesamtbetrag|GESAMTBETRAG|EP netto/.test(ohne) && ohne.includes('/Subtype /Image'), 'PDF ohne Preise, mit Zeiten, Material und Unterschrift')
+  await seite.getByLabel('Preise mit auf den Zettel').check()
+  await seite.locator('.tool-zeile input[type=number]').last().fill('2.5')
+  const [d] = await Promise.all([seite.waitForEvent('download'), laden.click()])
+  const mit = readFileSync(await d.path()).toString('latin1')
+  ok(mit.includes('GESAMTBETRAG') && mit.includes('EP netto') && mit.includes('nicht die Preise'), 'PDF mit Preisen, wenn eingeschaltet, mit Hinweis zur Unterschrift')
+  if (bilder) await d.saveAs(`${bilder}/${'elektro-regiezettel'}-mit-preisen.pdf`)
+  await seite.getByLabel('Preise mit auf den Zettel').uncheck()
 }
